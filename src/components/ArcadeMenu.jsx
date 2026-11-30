@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 import { PROJECTS } from "../data/projects";
 import { playMove, playSelect } from "../utils/arcadeSfx";
 
-function TrueCursorPixelLogo({ className = "h-8 w-8" }) {
+function ClearCursorPixelLogo({ className = "h-8 w-8" }) {
   return (
     <svg viewBox="0 0 16 16" className={className} fill="currentColor" style={{ imageRendering: "pixelated" }}>
       {/* Target / boundary stabilization corners */}
@@ -159,7 +159,7 @@ function NeuralNetworkPixelLogo({ className = "h-8 w-8" }) {
 }
 
 const LOGO_MAP = {
-  "true-cursor": TrueCursorPixelLogo,
+  "clear-cursor": ClearCursorPixelLogo,
   "legacy-lift": LegacyLiftPixelLogo,
   "doc-intel": DocIntelPixelLogo,
   "rail-interlock": RailInterlockPixelLogo,

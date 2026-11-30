@@ -3,14 +3,14 @@ const SMART_SUPPLY_URL = import.meta.env.VITE_SMART_SUPPLY_URL || "";
 
 export const PROJECTS = [
   {
-    id: "true-cursor",
-    label: "TRUECURSOR",
+    id: "clear-cursor",
+    label: "CLEARCURSOR",
     sublabel: "NATHACKS 2026 · ACCESSIBILITY",
-    title: "TrueCursor, tremor stabilization & clinical PDF",
+    title: "ClearCursor, tremor stabilization & clinical PDF",
     description:
       "natHacks 2026 team lead for a system-wide accessibility application that helps Parkinson's patients by smoothing mouse tremors and enlarging clickable UI target boundaries. Post-event, cleaned up the UI and data export pipeline, improved tremor smoothing, and added clinical PDF reports so physicians have objective motor data that can be used to adjust dosages.",
     stack: "Python, FastAPI, React, TypeScript, Tauri, SQLite",
-    githubUrl: "https://github.com/adnanjasims/TrueCursor",
+    githubUrl: "https://github.com/adnanjasims/ClearCursor",
   },
   {
     id: "legacy-lift",
@@ -105,7 +105,7 @@ export const PROJECTS = [
 ];
 
 export const TOP_RUNS = [
-  { rank: 1, id: "true-cursor", label: "TRUECURSOR" },
+  { rank: 1, id: "clear-cursor", label: "CLEARCURSOR" },
   { rank: 2, id: "legacy-lift", label: "LEGACY LIFT" },
   { rank: 3, id: "doc-intel", label: "DOC INTEL" },
   { rank: 4, id: "rail-interlock", label: "RAIL INTERLOCK" },

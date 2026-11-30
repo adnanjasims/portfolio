@@ -294,15 +294,15 @@ const INITIAL_WINDOWS = {
 };
 
 const INITIAL_ICON_POSITIONS = {
-  terminal: { x: 14, y: 14 },
-  files: { x: 14, y: 80 },
-  readme: { x: 14, y: 146 },
-  notebad: { x: 14, y: 212 },
-  paint: { x: 14, y: 278 },
-  snake: { x: 14, y: 344 },
-  projects: { x: 76, y: 14 },
-  sysinfo: { x: 76, y: 80 },
-  browser: { x: 76, y: 146 },
+  terminal: { x: 14, y: 12 },
+  files: { x: 14, y: 82 },
+  readme: { x: 14, y: 152 },
+  notebad: { x: 14, y: 222 },
+  paint: { x: 14, y: 292 },
+  snake: { x: 14, y: 362 },
+  projects: { x: 98, y: 12 },
+  sysinfo: { x: 98, y: 82 },
+  browser: { x: 98, y: 152 },
 };
 
 const WINDOW_STYLES = {
@@ -607,8 +607,8 @@ export default function PortfolioOsSection({
         if (Math.hypot(dx, dy) >= 5) {
           iconDrag.moved = true;
         }
-        const maxX = box ? Math.max(60, box.width - 68) : 780;
-        const maxY = box ? Math.max(60, box.height - 96) : 360;
+        const maxX = box ? Math.max(60, box.width - 82) : 760;
+        const maxY = box ? Math.max(60, box.height - 104) : 352;
         const nextX = Math.max(4, Math.min(maxX, iconDrag.origX + dx));
         const nextY = Math.max(4, Math.min(maxY, iconDrag.origY + dy));
         setIconPositions((prev) => ({
@@ -1036,13 +1036,13 @@ export default function PortfolioOsSection({
         for (const p of PROJECTS) {
           out.push({ type: "text", text: `• ${p.id.padEnd(17, " ")} ${p.title}` });
         }
-        out.push({ type: "muted", text: "Run `open <id>` (e.g. `open truecursor`)." });
+        out.push({ type: "muted", text: "Run `open <id>` (e.g. `open clearcursor`)." });
         break;
       }
       case "open": {
         const query = args.join(" ").toLowerCase();
         if (!query) {
-          out.push({ type: "error", text: "Usage: open <project> (e.g. `open truecursor`)" });
+          out.push({ type: "error", text: "Usage: open <project> (e.g. `open clearcursor`)" });
           break;
         }
         const match = PROJECTS.find(
@@ -1840,9 +1840,9 @@ export default function PortfolioOsSection({
         <div
           ref={desktopRef}
           onClick={() => setStartMenuOpen(false)}
-          className="relative flex min-h-[490px] flex-col justify-between overflow-hidden rounded border-2 border-sky-700/55 bg-[#07142b] shadow-[inset_0_0_45px_rgba(0,0,0,0.85)]"
+          className="relative flex min-h-[490px] flex-col justify-between overflow-hidden rounded border-2 border-sky-500/60 bg-[#2468d8] shadow-[inset_0_0_32px_rgba(0,0,0,0.45)]"
         >
-          {/* Pixelized Dusky-Navy Twilight Bliss Wallpaper (160x98 crisp pixel art) */}
+          {/* Pixelized Classic Windows XP Bliss Wallpaper (160x98 crisp pixel art) */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
             <svg
               viewBox="0 0 160 98"
@@ -1851,31 +1851,31 @@ export default function PortfolioOsSection({
               className="h-full w-full"
               style={{ imageRendering: "pixelated" }}
             >
-              {/* Stepped dusky navy sky bands (top dark zenith to hazy periwinkle horizon) */}
-              <rect x="0" y="0" width="160" height="8" fill="#040c1f" />
-              <rect x="0" y="8" width="160" height="7" fill="#06122c" />
-              <rect x="0" y="15" width="160" height="7" fill="#081a3d" />
-              <rect x="0" y="22" width="160" height="7" fill="#0c224f" />
-              <rect x="0" y="29" width="160" height="7" fill="#102b61" />
-              <rect x="0" y="36" width="160" height="6" fill="#153573" />
-              <rect x="0" y="42" width="160" height="6" fill="#1b4185" />
-              <rect x="0" y="48" width="160" height="5" fill="#234e96" />
-              <rect x="0" y="53" width="160" height="5" fill="#2d5ba6" />
-              <rect x="0" y="58" width="160" height="6" fill="#3a6ab5" />
+              {/* Stepped Windows XP cerulean daytime sky bands (cobalt zenith to bright horizon) */}
+              <rect x="0" y="0" width="160" height="8" fill="#1f5fd6" />
+              <rect x="0" y="8" width="160" height="7" fill="#296ee0" />
+              <rect x="0" y="15" width="160" height="7" fill="#367ee8" />
+              <rect x="0" y="22" width="160" height="7" fill="#478fef" />
+              <rect x="0" y="29" width="160" height="7" fill="#5ca1f5" />
+              <rect x="0" y="36" width="160" height="6" fill="#74b4fa" />
+              <rect x="0" y="42" width="160" height="6" fill="#8dc5fc" />
+              <rect x="0" y="48" width="160" height="5" fill="#a7d6fe" />
+              <rect x="0" y="53" width="160" height="5" fill="#c2e4ff" />
+              <rect x="0" y="58" width="160" height="6" fill="#daf0ff" />
 
               {/* Dithered sky transition strips for 16-bit VGA banding */}
-              <g fill="#102b61" opacity="0.45">
+              <g fill="#478fef" opacity="0.4">
                 <rect x="0" y="21" width="160" height="1" />
                 <rect x="0" y="28" width="160" height="1" />
               </g>
-              <g fill="#234e96" opacity="0.45">
+              <g fill="#8dc5fc" opacity="0.4">
                 <rect x="0" y="41" width="160" height="1" />
                 <rect x="0" y="47" width="160" height="1" />
               </g>
 
-              {/* Iconic Bliss upper-right sweeping cumulus cloud bank (multi-shade twilight blue/silver) */}
-              {/* Deep cloud base shadows */}
-              <g fill="#193366">
+              {/* Iconic Bliss upper-right sweeping cumulus cloud bank (sunlit white & soft sky-blue shadows) */}
+              {/* Soft cloud base shadows */}
+              <g fill="#b8d3ec">
                 <rect x="52" y="24" width="38" height="4" />
                 <rect x="74" y="18" width="46" height="6" />
                 <rect x="92" y="12" width="44" height="7" />
@@ -1883,8 +1883,8 @@ export default function PortfolioOsSection({
                 <rect x="18" y="36" width="28" height="3" />
                 <rect x="118" y="34" width="32" height="4" />
               </g>
-              {/* Mid twilight cloud body */}
-              <g fill="#2b4c87">
+              {/* Mid cloud body */}
+              <g fill="#d6e6f5">
                 <rect x="56" y="22" width="34" height="4" />
                 <rect x="76" y="16" width="42" height="6" />
                 <rect x="94" y="10" width="40" height="7" />
@@ -1892,8 +1892,8 @@ export default function PortfolioOsSection({
                 <rect x="20" y="34" width="24" height="3" />
                 <rect x="122" y="32" width="26" height="4" />
               </g>
-              {/* Upper periwinkle sunlit cloud puffs */}
-              <g fill="#4167a6">
+              {/* Upper sunlit cloud puffs */}
+              <g fill="#edf5fc">
                 <rect x="62" y="21" width="24" height="2" />
                 <rect x="80" y="14" width="34" height="5" />
                 <rect x="98" y="9" width="32" height="5" />
@@ -1901,76 +1901,76 @@ export default function PortfolioOsSection({
                 <rect x="24" y="33" width="16" height="2" />
                 <rect x="126" y="31" width="18" height="2" />
               </g>
-              {/* Crisp bright twilight cloud crests */}
-              <g fill="#5e85c4">
+              {/* Crisp bright white cloud crests */}
+              <g fill="#ffffff">
                 <rect x="86" y="13" width="20" height="3" />
                 <rect x="103" y="8" width="22" height="3" />
                 <rect x="122" y="4" width="12" height="2" />
                 <rect x="28" y="33" width="8" height="1" />
               </g>
-              <g fill="#7fa5de" opacity="0.85">
+              <g fill="#ffffff" opacity="0.95">
                 <rect x="92" y="13" width="10" height="1" />
                 <rect x="108" y="8" width="12" height="1" />
                 <rect x="124" y="4" width="6" height="1" />
               </g>
 
-              {/* Distant misty right-hand Bliss ridge (blue-green atmospheric perspective) */}
+              {/* Distant misty right-hand Bliss ridge (sunlit atmospheric blue-green) */}
               <polygon
                 points="68,64 82,58 98,54 116,51 134,48 150,46 160,46 160,78 68,78"
-                fill="#11363c"
+                fill="#4a7d64"
               />
               <polygon
                 points="76,65 92,59 110,55 130,52 148,50 160,50 160,78 76,78"
-                fill="#0d2c2e"
+                fill="#3e6d56"
               />
               {/* Soft hazy rim along distant ridge */}
-              <rect x="132" y="48" width="18" height="1" fill="#1b4d52" />
-              <rect x="148" y="46" width="12" height="1" fill="#1b4d52" />
-              <rect x="108" y="51" width="16" height="1" fill="#17444a" />
-              <rect x="94" y="54" width="14" height="1" fill="#17444a" />
+              <rect x="132" y="48" width="18" height="1" fill="#6ca184" />
+              <rect x="148" y="46" width="12" height="1" fill="#6ca184" />
+              <rect x="108" y="51" width="16" height="1" fill="#619479" />
+              <rect x="94" y="54" width="14" height="1" fill="#619479" />
 
-              {/* Dominant sweeping foreground Bliss meadow hill (left crest -> right valley, 7 green shades) */}
+              {/* Dominant sweeping foreground Bliss meadow hill (classic sunlit XP spring greens) */}
               {/* Base shadow meadow */}
               <polygon
                 points="0,48 18,45 36,44 54,46 72,51 90,57 110,63 132,68 152,70 160,70 160,98 0,98"
-                fill="#0b2817"
+                fill="#25660e"
               />
               {/* Sunlit upper crown band */}
               <polygon
                 points="0,48 18,45 36,44 54,46 72,51 90,57 108,63 128,69 102,69 80,62 58,54 34,50 12,51 0,53"
-                fill="#2d783f"
+                fill="#6bc022"
               />
               {/* Brightest pixel grass crest highlight along top left ridge */}
               <polygon
                 points="6,47 22,44 40,44 56,46 70,50 54,49 36,47 18,48"
-                fill="#3b8c4c"
+                fill="#7ac928"
               />
-              <rect x="20" y="44" width="18" height="1" fill="#4aa15b" />
-              <rect x="38" y="45" width="14" height="1" fill="#4aa15b" />
+              <rect x="20" y="44" width="18" height="1" fill="#8cd635" />
+              <rect x="38" y="45" width="14" height="1" fill="#8cd635" />
               {/* Mid meadow contoured slope bands */}
               <polygon
                 points="0,53 16,51 38,50 62,55 86,62 114,70 144,74 160,73 160,82 0,82"
-                fill="#226334"
+                fill="#5cb41d"
               />
               <polygon
                 points="0,61 24,58 52,60 80,67 112,75 142,79 160,78 160,88 0,88"
-                fill="#194f2b"
+                fill="#4da319"
               />
               <polygon
                 points="0,70 30,68 62,72 96,79 132,84 160,83 160,93 0,93"
-                fill="#123d22"
+                fill="#3f9115"
               />
               <polygon
                 points="0,81 42,80 84,86 126,90 160,89 160,98 0,98"
-                fill="#0c2d19"
+                fill="#317c12"
               />
               <polygon
                 points="0,90 50,90 100,94 160,93 160,98 0,98"
-                fill="#071d10"
+                fill="#25660e"
               />
 
               {/* Subtle pixelated grass texture / dither speckles on sunlit slope */}
-              <g fill="#4aa15b" opacity="0.55">
+              <g fill="#8cd635" opacity="0.6">
                 <rect x="12" y="49" width="2" height="1" />
                 <rect x="27" y="47" width="3" height="1" />
                 <rect x="44" y="48" width="2" height="1" />
@@ -1979,26 +1979,26 @@ export default function PortfolioOsSection({
                 <rect x="19" y="53" width="2" height="1" />
                 <rect x="35" y="53" width="3" height="1" />
               </g>
-              <g fill="#123d22" opacity="0.6">
+              <g fill="#317c12" opacity="0.5">
                 <rect x="48" y="64" width="3" height="1" />
                 <rect x="66" y="68" width="2" height="1" />
                 <rect x="92" y="72" width="3" height="1" />
                 <rect x="120" y="76" width="2" height="1" />
               </g>
             </svg>
-            {/* Subtle CRT scanline & edge dim overlay */}
+            {/* Subtle CRT scanline overlay */}
             <div
               className="absolute inset-0"
               style={{
                 backgroundImage:
-                  "repeating-linear-gradient(0deg, rgba(2,6,23,0.16) 0px, rgba(2,6,23,0.16) 1px, transparent 1px, transparent 3px)",
+                  "repeating-linear-gradient(0deg, rgba(2,6,23,0.08) 0px, rgba(2,6,23,0.08) 1px, transparent 1px, transparent 3px)",
               }}
             />
           </div>
 
           <div className="relative z-10 flex-1">
             {/* Mobile quick launcher bar (< md) */}
-            <div className="relative z-10 flex flex-wrap gap-2 p-3 md:hidden">
+            <div className="relative z-10 flex flex-wrap gap-2.5 p-3 md:hidden">
               {DESKTOP_ICONS.map((item) => {
                 const Icon = item.Icon;
                 return (
@@ -2006,10 +2006,10 @@ export default function PortfolioOsSection({
                     key={item.id}
                     type="button"
                     onClick={() => handleOpenDesktopIcon(item.id)}
-                    className={`flex cursor-pointer flex-col items-center gap-1 rounded p-2 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] transition focus:outline-none ${item.color}`}
+                    className={`flex cursor-pointer flex-col items-center gap-1.5 rounded p-2 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] transition focus:outline-none ${item.color}`}
                   >
-                    <Icon className="h-6 w-6" />
-                    <span className="text-[7px]" style={PIXEL_FONT}>{item.label}</span>
+                    <Icon className="h-[29px] w-[29px]" />
+                    <span className="text-[8.5px]" style={PIXEL_FONT}>{item.label}</span>
                   </button>
                 );
               })}
@@ -2027,10 +2027,10 @@ export default function PortfolioOsSection({
                     onPointerDown={(e) => startDragIcon(e, item.id, () => handleOpenDesktopIcon(item.id))}
                     style={{ left: pos.x, top: pos.y }}
                     title={`Drag to move or click to open ${item.label}`}
-                    className={`pointer-events-auto absolute flex w-16 cursor-grab select-none flex-col items-center gap-1 rounded p-1.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] transition-colors active:cursor-grabbing focus:outline-none ${item.color}`}
+                    className={`pointer-events-auto absolute flex w-[78px] cursor-grab select-none flex-col items-center gap-1.5 rounded p-1.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] transition-colors active:cursor-grabbing focus:outline-none ${item.color}`}
                   >
-                    <Icon className="h-6 w-6" />
-                    <span className="text-[6.5px] leading-tight" style={PIXEL_FONT}>
+                    <Icon className="h-[29px] w-[29px]" />
+                    <span className="text-[8px] leading-tight" style={PIXEL_FONT}>
                       {item.label}
                     </span>
                   </button>
