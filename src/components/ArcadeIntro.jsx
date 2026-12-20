@@ -393,36 +393,29 @@ export default function ArcadeIntro({ startTyping = false }) {
         ref={introBoxRef}
         tabIndex={0}
         onClick={handleArmIntro}
-        role="textbox"
-        aria-readonly="true"
-        aria-label={INTRO_TEXT}
-        className={`relative mb-8 cursor-text rounded px-2.5 py-2 transition-colors focus:outline-none ${introArmed
+        className={`relative mb-8 cursor-text rounded px-2.5 py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${introArmed
           ? "bg-[#040e24]/85 ring-2 ring-[#1e40af] shadow-[inset_0_0_24px_rgba(2,8,24,0.9),0_0_16px_rgba(30,64,175,0.28)]"
           : "hover:bg-[#040d21]/45"
           }`}
       >
-        <div className="relative">
-          <h1
-            aria-hidden="true"
-            className="invisible select-none text-[22px] leading-relaxed sm:text-[29px]"
-            style={PIXEL_FONT}
-          >
+        <h1
+          className="relative text-[22px] leading-relaxed text-white sm:text-[29px]"
+          style={PIXEL_FONT}
+        >
+          <span className="sr-only">{INTRO_TEXT}</span>
+          <span aria-hidden="true" className="invisible block select-none">
             {INTRO_TEXT}
             <span className="ml-2 inline-block h-[0.85em] w-[0.55em]" />
-          </h1>
-          <p
-            aria-hidden="true"
-            className="absolute inset-0 text-[22px] leading-relaxed text-white sm:text-[29px]"
-            style={PIXEL_FONT}
-          >
+          </span>
+          <span aria-hidden="true" className="absolute inset-0 block">
             {displayedIntro}
             {gagCount === 0 && (
               <span
                 className={`intro-cursor-blink ml-2 inline-block h-[0.85em] w-[0.55em] align-middle ${cursorStyleClass}`}
               />
             )}
-          </p>
-        </div>
+          </span>
+        </h1>
 
         {gagCount > 0 && (
           <div className="mt-2.5 flex min-h-[20px] items-center gap-2">

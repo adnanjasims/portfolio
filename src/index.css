@@ -4,6 +4,30 @@
 
 html {
   scroll-padding-top: 4.5rem;
+  color-scheme: dark;
+}
+
+* {
+  scrollbar-color: rgba(251, 191, 36, 0.35) #000000;
+  scrollbar-width: thin;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #000000;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(251, 191, 36, 0.35);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(251, 191, 36, 0.55);
 }
 
 body {

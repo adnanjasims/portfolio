@@ -48,8 +48,8 @@ function App() {
   const [overclock, setOverclock] = useState(false);
   const [overclockUnlocked, setOverclockUnlocked] = useState(false);
   const [overclockModalOpen, setOverclockModalOpen] = useState(false);
-  const [booting, setBooting] = useState(true);
-  const [contentReady, setContentReady] = useState(false);
+  const [booting, setBooting] = useState(false);
+  const [contentReady, setContentReady] = useState(true);
   const [bootRunId, setBootRunId] = useState(0);
   const konamiProgressRef = useRef(0);
 
@@ -254,7 +254,6 @@ function App() {
                 onChangeSelection={setSelectedProjectId}
                 onMoveSelection={handleMoveSelection}
                 onSelectProject={setActiveProject}
-                onJumpSection={handleJumpSection}
               />
             </ArcadeCabinet>
           </section>
@@ -385,42 +384,20 @@ function App() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="project-modal-title"
-            className="arcade-screen max-h-[85vh] w-full max-w-xl overflow-y-auto rounded border-4 border-amber-500/80 bg-black p-6 shadow-[0_0_30px_rgba(251,191,36,0.2)]"
+            className="arcade-screen max-h-[85vh] w-full max-w-lg overflow-y-auto rounded border-4 border-amber-500/80 bg-black p-6 shadow-[0_0_30px_rgba(251,191,36,0.2)]"
           >
             <h2
               id="project-modal-title"
-              className="mb-4 flex flex-wrap items-center gap-2.5 border-b border-white/30 pb-3 text-[14px] leading-relaxed text-amber-400 sm:text-[15px]"
+              className="mb-4 border-b border-white/30 pb-3 text-[14px] leading-relaxed text-amber-400 sm:text-[15px]"
               style={PIXEL_FONT}
             >
-              <span>{activeProjectData.title}</span>
-              {activeProjectData.featured && (
-                <span className="rounded-sm bg-amber-400 px-2 py-0.5 text-[8px] uppercase tracking-wider text-black">
-                  FEATURED
-                </span>
-              )}
+              {activeProjectData.title}
             </h2>
 
             <div className="arcade-body mb-5 space-y-3 text-[15px] leading-relaxed text-white/90">
               <p className="text-[15px] leading-relaxed text-white/90">
                 {activeProjectData.description}
               </p>
-
-              {activeProjectData.howItWorks && activeProjectData.howItWorks.length > 0 && (
-                <div className="rounded border border-emerald-500/35 bg-emerald-950/20 p-3.5">
-                  <h3
-                    className="mb-2.5 text-[10px] uppercase tracking-wider text-emerald-300"
-                    style={PIXEL_FONT}
-                  >
-                    How It Works
-                  </h3>
-                  <ul className="list-disc space-y-2 pl-5 text-[13.5px] leading-relaxed text-white/85">
-                    {activeProjectData.howItWorks.map((item, idx) => (
-                      <li key={idx}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
               <p className="text-[15px] leading-relaxed text-amber-200/75">
                 Stack: {activeProjectData.stack}
               </p>
@@ -434,7 +411,7 @@ function App() {
                         setActiveProject(null);
                         handleJumpSection(activeProjectData.liveSectionId);
                       }}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded border-2 border-emerald-300 bg-emerald-400 px-4 py-2 text-[10px] uppercase tracking-wider text-black transition hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+                      className="inline-flex cursor-pointer items-center gap-2 rounded border-2 border-amber-500/80 bg-black px-3.5 py-2 text-[10px] uppercase text-amber-400 hover:bg-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                       style={PIXEL_FONT}
                     >
                       <span>Try it live</span>

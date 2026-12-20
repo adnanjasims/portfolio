@@ -194,7 +194,6 @@ export default function ArcadeSidePanels({
               <p>REACT</p>
               <p>VITE</p>
               <p>TAILWIND</p>
-              <p>KABOOM</p>
             </div>
           </div>
 

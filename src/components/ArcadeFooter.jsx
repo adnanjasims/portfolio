@@ -88,7 +88,7 @@ export default function ArcadeFooter({ onReplayBoot }) {
         className="mt-3 text-[12px] text-white/55"
         style={{ fontFamily: '"Press Start 2P", cursive' }}
       >
-        React · Vite · Tailwind · Kaboom
+        React · Vite · Tailwind
       </p>
 
       <div className="mt-6 flex flex-wrap justify-center gap-5">
