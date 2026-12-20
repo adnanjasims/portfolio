@@ -203,6 +203,7 @@ export default function ChessEngineEmbed() {
   ]);
   const [pendingPromo, setPendingPromo] = useState(null);
   const [evalCp, setEvalCp] = useState(0);
+  const [thinkingLines, setThinkingLines] = useState([]);
   const [whiteClockSec, setWhiteClockSec] = useState(CLOCK_SECONDS);
   const [blackClockSec, setBlackClockSec] = useState(CLOCK_SECONDS);
   const [clickSeq, setClickSeq] = useState({
@@ -263,6 +264,7 @@ export default function ChessEngineEmbed() {
           gameSeqRef.current += 1;
           terminateWorker();
           setThinking(false);
+          setThinkingLines([]);
           setHinting(false);
           setHintText("");
           setPendingPromo(null);
@@ -277,6 +279,7 @@ export default function ChessEngineEmbed() {
           gameSeqRef.current += 1;
           terminateWorker();
           setThinking(false);
+          setThinkingLines([]);
           setHinting(false);
           setHintText("");
           setPendingPromo(null);
@@ -289,70 +292,90 @@ export default function ChessEngineEmbed() {
     return () => window.clearInterval(timer);
   }, [moveLog.length, gameOver, whiteTurn, terminateWorker]);
 
-  const runWorkerSearch = useCallback((searchFen, depth, timeLimitSeconds, history) => {
-    if (pendingWorkerReqRef.current) {
-      pendingWorkerReqRef.current.resolve({ aborted: true });
-      pendingWorkerReqRef.current = null;
-    }
-
-    if (!workerRef.current) {
-      const worker = new Worker(new URL("../chess/engineWorker.js", import.meta.url), {
-        type: "module",
-      });
-      worker.onmessage = (event) => {
-        const msg = event.data;
-        if (!msg || typeof msg !== "object") return;
-        const pending = pendingWorkerReqRef.current;
-        if (!pending || pending.requestId !== msg.requestId) return;
+  const runWorkerSearch = useCallback(
+    (searchFen, depth, timeLimitSeconds, history, { multiPv = 1, onInfo = null } = {}) => {
+      if (pendingWorkerReqRef.current) {
+        pendingWorkerReqRef.current.resolve({ aborted: true });
         pendingWorkerReqRef.current = null;
-        if (msg.type === "result") {
-          pending.resolve({
-            aborted: false,
-            bestmove: msg.bestmove,
-            score: msg.score,
-            depth: msg.depth,
-            nodes: msg.nodes,
-            fromBook: msg.fromBook,
-          });
-        } else {
-          pending.reject(new Error(msg.message || "Search error"));
-        }
-      };
-      worker.onerror = (err) => {
-        const pending = pendingWorkerReqRef.current;
-        if (pending) {
-          pendingWorkerReqRef.current = null;
-          pending.reject(new Error(err?.message || "Worker execution error"));
-        }
-      };
-      workerRef.current = worker;
-    }
+      }
 
-    const requestId = ++requestSeqRef.current;
-    return new Promise((resolve, reject) => {
-      pendingWorkerReqRef.current = { requestId, resolve, reject };
-      workerRef.current.postMessage({
-        type: "search",
-        requestId,
-        fen: searchFen,
-        depth,
-        timeLimitSeconds,
-        history,
+      if (!workerRef.current) {
+        const worker = new Worker(new URL("../chess/engineWorker.js", import.meta.url), {
+          type: "module",
+        });
+        worker.onmessage = (event) => {
+          const msg = event.data;
+          if (!msg || typeof msg !== "object") return;
+          const pending = pendingWorkerReqRef.current;
+          if (!pending || pending.requestId !== msg.requestId) return;
+          if (msg.type === "info") {
+            pending.onInfo?.(msg);
+            return;
+          }
+          pendingWorkerReqRef.current = null;
+          if (msg.type === "result") {
+            pending.resolve({
+              aborted: false,
+              bestmove: msg.bestmove,
+              score: msg.score,
+              depth: msg.depth,
+              nodes: msg.nodes,
+              fromBook: msg.fromBook,
+              pv: msg.pv || [],
+              lines: msg.lines || [],
+            });
+          } else {
+            pending.reject(new Error(msg.message || "Search error"));
+          }
+        };
+        worker.onerror = (err) => {
+          const pending = pendingWorkerReqRef.current;
+          if (pending) {
+            pendingWorkerReqRef.current = null;
+            pending.reject(new Error(err?.message || "Worker execution error"));
+          }
+        };
+        workerRef.current = worker;
+      }
+
+      const requestId = ++requestSeqRef.current;
+      return new Promise((resolve, reject) => {
+        pendingWorkerReqRef.current = { requestId, resolve, reject, onInfo };
+        workerRef.current.postMessage({
+          type: "search",
+          requestId,
+          fen: searchFen,
+          depth,
+          timeLimitSeconds,
+          history,
+          multiPv,
+        });
       });
-    });
-  }, []);
+    },
+    []
+  );
 
   const runEngineMove = useCallback(
     async (currentFen, seq, diff) => {
       const cfg = DIFFICULTY_CONFIG[diff] || DIFFICULTY_CONFIG.medium;
       setThinking(true);
+      setThinkingLines([]);
       setHintText("");
       try {
         const res = await runWorkerSearch(
           currentFen,
           cfg.depth,
           cfg.timeLimit,
-          positionHistoryRef.current
+          positionHistoryRef.current,
+          {
+            multiPv: 3,
+            onInfo: (info) => {
+              if (seq !== gameSeqRef.current) return;
+              if (Array.isArray(info.lines) && info.lines.length > 0) {
+                setThinkingLines(info.lines);
+              }
+            },
+          }
         );
         if (res.aborted || seq !== gameSeqRef.current) return;
 
@@ -370,6 +393,7 @@ export default function ChessEngineEmbed() {
         const toSq = nameToSquare(res.bestmove.slice(2, 4));
         const nextEval = typeof res.score === "number" ? res.score : 0;
 
+        setThinkingLines([]);
         setLastFrom(fromSq);
         setLastTo(toSq);
         setFen(applied.fen);
@@ -396,6 +420,15 @@ export default function ChessEngineEmbed() {
 
         if (applied.gameOver) {
           setGameOver(applied.gameOver);
+        } else if (workerRef.current) {
+          // Pondering: warm the TT & history tables on the opponent's clock
+          workerRef.current.postMessage({
+            type: "ponder",
+            fen: applied.fen,
+            ponderMove: res.pv && res.pv.length > 1 ? res.pv[1] : null,
+            history: positionHistoryRef.current,
+            maxDepth: Math.min(14, cfg.depth),
+          });
         }
       } catch (err) {
         if (seq !== gameSeqRef.current) return;
@@ -404,6 +437,7 @@ export default function ChessEngineEmbed() {
       } finally {
         if (seq === gameSeqRef.current) {
           setThinking(false);
+          setThinkingLines([]);
         }
       }
     },
@@ -431,6 +465,7 @@ export default function ChessEngineEmbed() {
       setInCheck(false);
       setGameOver(null);
       setThinking(false);
+      setThinkingLines([]);
       setHinting(false);
       setHintText("");
       setPendingPromo(null);
@@ -535,6 +570,8 @@ export default function ChessEngineEmbed() {
 
   const undoLastTurn = () => {
     if (thinking || hinting || pendingPromo) return;
+    workerRef.current?.postMessage({ type: "stopPonder" });
+    setThinkingLines([]);
     const minIdx = playAsWhite ? 0 : 1;
     if (snapshots.length <= minIdx + 1) return;
 
@@ -733,6 +770,7 @@ export default function ChessEngineEmbed() {
                     hintFrom={hintFrom}
                     hintTo={hintTo}
                     inCheck={inCheck}
+                    thinkingLines={thinking ? thinkingLines : []}
                     pendingPromo={pendingPromo}
                     onSquareClick={handleSquareClick}
                     onSelectPromo={(uci) => {

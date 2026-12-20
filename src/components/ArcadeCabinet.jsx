@@ -350,10 +350,6 @@ export default function ArcadeCabinet({
                 {String(credits).padStart(2, "0")}
               </p>
             </div>
-            <div className="hidden flex-col items-center gap-1 sm:flex">
-              <div className="h-10 w-10 rounded-sm border-2 border-[#333340] bg-[#252530] shadow-[inset_0_2px_4px_rgba(0,0,0,0.6)]" />
-              <span className="text-[9px] uppercase tracking-widest text-slate-500" style={PIXEL_FONT}>P2</span>
-            </div>
           </div>
         </div>
       </div>

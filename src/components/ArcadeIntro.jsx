@@ -8,7 +8,43 @@ import { SkillPixelIcon } from "./SkillPixelIcons";
 const PIXEL_FONT = { fontFamily: '"Press Start 2P", cursive' };
 const INTRO_TEXT = "Hi, I'm Adnan. Welcome to my website.";
 const INTRO_GAG_TEXT = "Why are you trying to type here? Scroll.";
-const TYPING_DURATION_MS = 3000;
+
+/**
+ * Generates realistic per-character delays (~2.35s total, ~20% faster than 3s)
+ * with natural bursts inside words and brief pauses after punctuation.
+ */
+function buildHumanTypingSchedule(text) {
+  const times = new Array(text.length);
+  let elapsed = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    const prev = i > 0 ? text[i - 1] : "";
+    let step;
+
+    if (i === 0) {
+      step = 45;
+    } else if (prev === ".") {
+      step = 285;
+    } else if (prev === ",") {
+      step = 175;
+    } else if (ch === " ") {
+      step = 62 + ((i * 19) % 24);
+    } else if (ch === "'" || ch === "." || ch === ",") {
+      step = 68 + ((i * 13) % 18);
+    } else if (ch >= "A" && ch <= "Z") {
+      step = 74 + ((i * 17) % 22);
+    } else {
+      // Fast natural bursts inside familiar words with subtle finger cadence variance
+      step = 38 + ((i * 23 + ch.charCodeAt(0)) % 24);
+    }
+
+    elapsed += step;
+    times[i] = elapsed;
+  }
+  return times;
+}
+
+const INTRO_KEY_TIMES = buildHumanTypingSchedule(INTRO_TEXT);
 
 const DEANS_HONOR_ROLL_PDF_URL =
   "https://www.ualberta.ca/en/science/media-library/studentservices/dhr-2024-2025-updated.pdf";
@@ -295,18 +331,28 @@ export default function ArcadeIntro({ startTyping = false }) {
   useEffect(() => {
     if (!startTyping) return undefined;
 
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced) {
+      const id = window.requestAnimationFrame(() => setTypedCount(INTRO_TEXT.length));
+      return () => window.cancelAnimationFrame(id);
+    }
+
     let frameId = 0;
     let startDelayTimer = 0;
 
-    // Wait briefly after the boot screen unmounts so the first letter is clearly visible.
+    // Wait briefly so the first letter is clearly visible.
     startDelayTimer = window.setTimeout(() => {
       const startedAt = performance.now();
       let lastTyped = 0;
 
       const tick = (now) => {
         const elapsed = now - startedAt;
-        const progress = Math.min(1, elapsed / TYPING_DURATION_MS);
-        const nextCount = Math.floor(progress * INTRO_TEXT.length);
+        let nextCount = lastTyped;
+        while (nextCount < INTRO_KEY_TIMES.length && elapsed >= INTRO_KEY_TIMES[nextCount]) {
+          nextCount += 1;
+        }
         if (nextCount > lastTyped) {
           lastTyped = nextCount;
           if (INTRO_TEXT[nextCount - 1] !== " ") {
@@ -315,15 +361,13 @@ export default function ArcadeIntro({ startTyping = false }) {
           setTypedCount(nextCount);
         }
 
-        if (progress < 1) {
+        if (lastTyped < INTRO_TEXT.length) {
           frameId = window.requestAnimationFrame(tick);
-        } else {
-          setTypedCount(INTRO_TEXT.length);
         }
       };
 
       frameId = window.requestAnimationFrame(tick);
-    }, 120);
+    }, 100);
 
     return () => {
       window.clearTimeout(startDelayTimer);

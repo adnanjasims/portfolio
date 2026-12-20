@@ -134,9 +134,33 @@ function fenToSquares(fen) {
   return squares;
 }
 
+const ARROW_STYLES = [
+  { color: "rgba(251, 191, 36, 0.88)", stroke: 15, badgeText: "#fde68a", badgeBorder: "rgba(251, 191, 36, 0.7)" },
+  { color: "rgba(52, 211, 153, 0.58)", stroke: 11, badgeText: "#a7f3d0", badgeBorder: "rgba(52, 211, 153, 0.55)" },
+  { color: "rgba(226, 232, 240, 0.36)", stroke: 9, badgeText: "#e2e8f0", badgeBorder: "rgba(226, 232, 240, 0.35)" },
+];
+
+function formatArrowEval(cp) {
+  if (typeof cp !== "number") return "";
+  if (Math.abs(cp) >= 90000) {
+    return cp >= 0 ? "+M" : "-M";
+  }
+  const pawns = cp / 100;
+  return `${pawns >= 0 ? "+" : ""}${pawns.toFixed(1)}`;
+}
+
+function squareToBoardCenter(sq, orientation) {
+  const file = sq & 7;
+  const rank = sq >> 3;
+  const col = orientation === "white" ? file : 7 - file;
+  const row = orientation === "white" ? 7 - rank : rank;
+  return { x: col * 100 + 50, y: row * 100 + 50 };
+}
+
 /**
  * Interactive 8x8 chessboard with legal move dots, last-move / hint / check
- * highlights, coordinates, and inline pawn promotion overlay.
+ * highlights, real-time Multi-PV candidate arrows, coordinates, and inline
+ * pawn promotion overlay.
  */
 export default function ChessBoard({
   fen,
@@ -148,6 +172,7 @@ export default function ChessBoard({
   hintFrom,
   hintTo,
   inCheck = false,
+  thinkingLines = [],
   pendingPromo = null,
   onSquareClick,
   onSelectPromo,
@@ -283,6 +308,101 @@ export default function ChessBoard({
           })
         )}
       </div>
+
+      {/* Real-time Multi-PV candidate arrows while engine is thinking */}
+      {thinkingLines.length > 0 && (
+        <svg
+          viewBox="0 0 800 800"
+          className="pointer-events-none absolute inset-0 z-20 h-full w-full"
+          aria-hidden="true"
+        >
+          {thinkingLines
+            .slice(0, 3)
+            .map((line, rankIdx) => ({ line, rankIdx }))
+            .reverse()
+            .map(({ line, rankIdx }) => {
+              if (!line?.move || line.move.length < 4) return null;
+              let fromSq;
+              let toSq;
+              try {
+                fromSq = nameToSquare(line.move.slice(0, 2));
+                toSq = nameToSquare(line.move.slice(2, 4));
+              } catch {
+                return null;
+              }
+              const start = squareToBoardCenter(fromSq, orientation);
+              const end = squareToBoardCenter(toSq, orientation);
+              const dx = end.x - start.x;
+              const dy = end.y - start.y;
+              const len = Math.hypot(dx, dy);
+              if (len < 1) return null;
+
+              const ux = dx / len;
+              const uy = dy / len;
+              const style = ARROW_STYLES[rankIdx] || ARROW_STYLES[2];
+              const headLen = rankIdx === 0 ? 32 : 26;
+              const headHalfW = rankIdx === 0 ? 20 : 15;
+              const sx = start.x + ux * 16;
+              const sy = start.y + uy * 16;
+              const tipX = end.x - ux * 8;
+              const tipY = end.y - uy * 8;
+              const baseX = tipX - ux * headLen;
+              const baseY = tipY - uy * headLen;
+              const px = -uy;
+              const py = ux;
+
+              const headPoints = [
+                `${tipX},${tipY}`,
+                `${baseX + px * headHalfW},${baseY + py * headHalfW}`,
+                `${baseX - px * headHalfW},${baseY - py * headHalfW}`,
+              ].join(" ");
+
+              const evalLabel = formatArrowEval(line.score);
+              const labelX = Math.max(44, Math.min(756, baseX - ux * 10));
+              const labelY = Math.max(24, Math.min(776, baseY - uy * 10));
+
+              return (
+                <g key={`${rankIdx}-${line.move}`}>
+                  <line
+                    x1={sx}
+                    y1={sy}
+                    x2={baseX}
+                    y2={baseY}
+                    stroke={style.color}
+                    strokeWidth={style.stroke}
+                    strokeLinecap="round"
+                  />
+                  <polygon points={headPoints} fill={style.color} />
+                  {evalLabel && rankIdx < 2 && (
+                    <g transform={`translate(${labelX}, ${labelY})`}>
+                      <rect
+                        x="-32"
+                        y="-14"
+                        width="64"
+                        height="26"
+                        rx="5"
+                        fill="rgba(6, 12, 8, 0.88)"
+                        stroke={style.badgeBorder}
+                        strokeWidth="2"
+                      />
+                      <text
+                        x="0"
+                        y="4"
+                        textAnchor="middle"
+                        fill={style.badgeText}
+                        fontSize="18"
+                        fontWeight="700"
+                        fontFamily="JetBrains Mono, ui-monospace, monospace"
+                      >
+                        {evalLabel}
+                      </text>
+                    </g>
+                  )}
+                </g>
+              );
+            })}
+        </svg>
+      )}
 
       {/* Inline promotion dialog */}
       {pendingPromo && (

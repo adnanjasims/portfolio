@@ -228,6 +228,10 @@ export class Board {
     this.blackKingSq = -1;
     this.zobristHi = 0;
     this.zobristLo = 0;
+    this.pawnHi = 0;
+    this.pawnLo = 0;
+    this.nonPawnHi = 0;
+    this.nonPawnLo = 0;
 
     this._undoCap = INITIAL_UNDO_CAP;
     this._undoCaptured = new Uint8Array(INITIAL_UNDO_CAP);
@@ -238,6 +242,10 @@ export class Board {
     this._undoBkSq = new Int8Array(INITIAL_UNDO_CAP);
     this._undoZHi = new Uint32Array(INITIAL_UNDO_CAP);
     this._undoZLo = new Uint32Array(INITIAL_UNDO_CAP);
+    this._undoPawnHi = new Uint32Array(INITIAL_UNDO_CAP);
+    this._undoPawnLo = new Uint32Array(INITIAL_UNDO_CAP);
+    this._undoNonPawnHi = new Uint32Array(INITIAL_UNDO_CAP);
+    this._undoNonPawnLo = new Uint32Array(INITIAL_UNDO_CAP);
     this._undoTop = 0;
   }
 
@@ -271,19 +279,36 @@ export class Board {
     this._undoBkSq = growI8(this._undoBkSq);
     this._undoZHi = growU32(this._undoZHi);
     this._undoZLo = growU32(this._undoZLo);
+    this._undoPawnHi = growU32(this._undoPawnHi);
+    this._undoPawnLo = growU32(this._undoPawnLo);
+    this._undoNonPawnHi = growU32(this._undoNonPawnHi);
+    this._undoNonPawnLo = growU32(this._undoNonPawnLo);
     this._undoCap = nextCap;
   }
 
   recomputeZobrist() {
     let hi = 0;
     let lo = 0;
+    let pHi = 0;
+    let pLo = 0;
+    let npHi = 0;
+    let npLo = 0;
     const sqs = this.squares;
     for (let sq = 0; sq < 64; sq += 1) {
       const p = sqs[sq];
       if (p !== EMPTY) {
         const idx = (p << 6) | sq;
-        hi ^= Z_PIECE_HI[idx];
-        lo ^= Z_PIECE_LO[idx];
+        const zhi = Z_PIECE_HI[idx];
+        const zlo = Z_PIECE_LO[idx];
+        hi ^= zhi;
+        lo ^= zlo;
+        if (p === WP || p === BP) {
+          pHi ^= zhi;
+          pLo ^= zlo;
+        } else if (p !== WK && p !== BK) {
+          npHi ^= zhi;
+          npLo ^= zlo;
+        }
       }
     }
     const cr = this.castling & 15;
@@ -300,6 +325,10 @@ export class Board {
     }
     this.zobristHi = hi >>> 0;
     this.zobristLo = lo >>> 0;
+    this.pawnHi = pHi >>> 0;
+    this.pawnLo = pLo >>> 0;
+    this.nonPawnHi = npHi >>> 0;
+    this.nonPawnLo = npLo >>> 0;
   }
 
   copy() {
@@ -314,6 +343,10 @@ export class Board {
     b.blackKingSq = this.blackKingSq;
     b.zobristHi = this.zobristHi;
     b.zobristLo = this.zobristLo;
+    b.pawnHi = this.pawnHi;
+    b.pawnLo = this.pawnLo;
+    b.nonPawnHi = this.nonPawnHi;
+    b.nonPawnLo = this.nonPawnLo;
     return b;
   }
 
@@ -553,9 +586,17 @@ export class Board {
     this._undoBkSq[idx] = this.blackKingSq;
     this._undoZHi[idx] = this.zobristHi;
     this._undoZLo[idx] = this.zobristLo;
+    this._undoPawnHi[idx] = this.pawnHi;
+    this._undoPawnLo[idx] = this.pawnLo;
+    this._undoNonPawnHi[idx] = this.nonPawnHi;
+    this._undoNonPawnLo[idx] = this.nonPawnLo;
 
     let hi = this.zobristHi ^ Z_SIDE_HI;
     let lo = this.zobristLo ^ Z_SIDE_LO;
+    let pHi = this.pawnHi;
+    let pLo = this.pawnLo;
+    let npHi = this.nonPawnHi;
+    let npLo = this.nonPawnLo;
     if (epBefore >= 0) {
       const epf = epBefore & 7;
       hi ^= Z_EP_HI[epf];
@@ -564,8 +605,17 @@ export class Board {
 
     // Remove moving piece from origin
     const fromIdx = (piece << 6) | fromSq;
-    hi ^= Z_PIECE_HI[fromIdx];
-    lo ^= Z_PIECE_LO[fromIdx];
+    const fZHi = Z_PIECE_HI[fromIdx];
+    const fZLo = Z_PIECE_LO[fromIdx];
+    hi ^= fZHi;
+    lo ^= fZLo;
+    if (piece === WP || piece === BP) {
+      pHi ^= fZHi;
+      pLo ^= fZLo;
+    } else if (piece !== WK && piece !== BK) {
+      npHi ^= fZHi;
+      npLo ^= fZLo;
+    }
 
     let captured = EMPTY;
     if ((piece === WP || piece === BP) && epBefore >= 0 && toSq === epBefore) {
@@ -574,15 +624,28 @@ export class Board {
       sqs[capSq] = EMPTY;
       if (captured !== EMPTY) {
         const capIdx = (captured << 6) | capSq;
-        hi ^= Z_PIECE_HI[capIdx];
-        lo ^= Z_PIECE_LO[capIdx];
+        const cZHi = Z_PIECE_HI[capIdx];
+        const cZLo = Z_PIECE_LO[capIdx];
+        hi ^= cZHi;
+        lo ^= cZLo;
+        pHi ^= cZHi;
+        pLo ^= cZLo;
       }
     } else {
       captured = sqs[toSq];
       if (captured !== EMPTY) {
         const capIdx = (captured << 6) | toSq;
-        hi ^= Z_PIECE_HI[capIdx];
-        lo ^= Z_PIECE_LO[capIdx];
+        const cZHi = Z_PIECE_HI[capIdx];
+        const cZLo = Z_PIECE_LO[capIdx];
+        hi ^= cZHi;
+        lo ^= cZLo;
+        if (captured === WP || captured === BP) {
+          pHi ^= cZHi;
+          pLo ^= cZLo;
+        } else if (captured !== WK && captured !== BK) {
+          npHi ^= cZHi;
+          npLo ^= cZLo;
+        }
       }
     }
     this._undoCaptured[idx] = captured;
@@ -621,16 +684,29 @@ export class Board {
       sqs[rookFrom] = EMPTY;
       const rFromIdx = (rookPiece << 6) | rookFrom;
       const rToIdx = (rookPiece << 6) | rookTo;
-      hi ^= Z_PIECE_HI[rFromIdx] ^ Z_PIECE_HI[rToIdx];
-      lo ^= Z_PIECE_LO[rFromIdx] ^ Z_PIECE_LO[rToIdx];
+      const rDeltaHi = Z_PIECE_HI[rFromIdx] ^ Z_PIECE_HI[rToIdx];
+      const rDeltaLo = Z_PIECE_LO[rFromIdx] ^ Z_PIECE_LO[rToIdx];
+      hi ^= rDeltaHi;
+      lo ^= rDeltaLo;
+      npHi ^= rDeltaHi;
+      npLo ^= rDeltaLo;
     }
 
     const placedPiece = promo ? (this.turnWhite ? promo : promo + 6) : piece;
     sqs[fromSq] = EMPTY;
     sqs[toSq] = placedPiece;
     const toIdx = (placedPiece << 6) | toSq;
-    hi ^= Z_PIECE_HI[toIdx];
-    lo ^= Z_PIECE_LO[toIdx];
+    const tZHi = Z_PIECE_HI[toIdx];
+    const tZLo = Z_PIECE_LO[toIdx];
+    hi ^= tZHi;
+    lo ^= tZLo;
+    if (placedPiece === WP || placedPiece === BP) {
+      pHi ^= tZHi;
+      pLo ^= tZLo;
+    } else if (placedPiece !== WK && placedPiece !== BK) {
+      npHi ^= tZHi;
+      npLo ^= tZLo;
+    }
 
     if (piece === WP || piece === BP || captured !== EMPTY) {
       this.halfmoveClock = 0;
@@ -644,6 +720,10 @@ export class Board {
     this.turnWhite = !this.turnWhite;
     this.zobristHi = hi >>> 0;
     this.zobristLo = lo >>> 0;
+    this.pawnHi = pHi >>> 0;
+    this.pawnLo = pLo >>> 0;
+    this.nonPawnHi = npHi >>> 0;
+    this.nonPawnLo = npLo >>> 0;
   }
 
   unmakeMove(move) {
@@ -689,6 +769,10 @@ export class Board {
     this.blackKingSq = this._undoBkSq[idx];
     this.zobristHi = this._undoZHi[idx];
     this.zobristLo = this._undoZLo[idx];
+    this.pawnHi = this._undoPawnHi[idx];
+    this.pawnLo = this._undoPawnLo[idx];
+    this.nonPawnHi = this._undoNonPawnHi[idx];
+    this.nonPawnLo = this._undoNonPawnLo[idx];
   }
 }
 

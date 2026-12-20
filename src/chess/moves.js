@@ -228,6 +228,314 @@ export function pseudoLegalMoves(board) {
   return moves;
 }
 
+/**
+ * Zero-allocation pseudo-legal move generator writing directly into a typed Int32Array buffer.
+ * Returns the number of moves written.
+ */
+export function pseudoLegalMovesInto(board, out) {
+  let n = 0;
+  const white = board.turnWhite;
+  const sqs = board.squares;
+  const dir = white ? 1 : -1;
+  const startRank = white ? 1 : 6;
+  const promRank = white ? 7 : 0;
+
+  for (let sq = 0; sq < 64; sq += 1) {
+    const p = sqs[sq];
+    if (p === EMPTY) continue;
+    if (white ? !isWhitePiece(p) : !isBlackPiece(p)) continue;
+
+    const f = sq & 7;
+    const r = sq >> 3;
+
+    if (p === WP || p === BP) {
+      const r1 = r + dir;
+      if (r1 >= 0 && r1 < 8) {
+        const toSq = (r1 << 3) | f;
+        if (sqs[toSq] === EMPTY) {
+          if (r1 === promRank) {
+            out[n++] = encodeMove(sq, toSq, PROMO_Q);
+            out[n++] = encodeMove(sq, toSq, PROMO_R);
+            out[n++] = encodeMove(sq, toSq, PROMO_N);
+            out[n++] = encodeMove(sq, toSq, PROMO_B);
+          } else {
+            out[n++] = encodeMove(sq, toSq, PROMO_NONE);
+            if (r === startRank) {
+              const r2 = r + 2 * dir;
+              const toSq2 = (r2 << 3) | f;
+              if (sqs[toSq2] === EMPTY) {
+                out[n++] = encodeMove(sq, toSq2, PROMO_NONE);
+              }
+            }
+          }
+        }
+        for (let df = -1; df <= 1; df += 2) {
+          const nf = f + df;
+          if (nf >= 0 && nf < 8) {
+            const capSq = (r1 << 3) | nf;
+            const target = sqs[capSq];
+            const isEnemy = target !== EMPTY && (white ? isBlackPiece(target) : isWhitePiece(target));
+            if (isEnemy) {
+              if (r1 === promRank) {
+                out[n++] = encodeMove(sq, capSq, PROMO_Q);
+                out[n++] = encodeMove(sq, capSq, PROMO_R);
+                out[n++] = encodeMove(sq, capSq, PROMO_N);
+                out[n++] = encodeMove(sq, capSq, PROMO_B);
+              } else {
+                out[n++] = encodeMove(sq, capSq, PROMO_NONE);
+              }
+            } else if (board.epSquare >= 0 && capSq === board.epSquare) {
+              out[n++] = encodeMove(sq, capSq, PROMO_NONE);
+            }
+          }
+        }
+      }
+    } else if (p === WN || p === BN) {
+      for (let i = 0; i < 8; i += 1) {
+        const nf = f + KNIGHT_DELTAS[i][0];
+        const nr = r + KNIGHT_DELTAS[i][1];
+        if (nf >= 0 && nf < 8 && nr >= 0 && nr < 8) {
+          const toSq = (nr << 3) | nf;
+          const target = sqs[toSq];
+          if (target === EMPTY || isWhitePiece(target) !== white) {
+            out[n++] = encodeMove(sq, toSq, PROMO_NONE);
+          }
+        }
+      }
+    } else if (p === WB || p === BB || p === WR || p === BR || p === WQ || p === BQ) {
+      const deltas =
+        p === WB || p === BB
+          ? BISHOP_DELTAS
+          : p === WR || p === BR
+            ? ROOK_DELTAS
+            : QUEEN_DELTAS;
+      for (let i = 0; i < deltas.length; i += 1) {
+        const df = deltas[i][0];
+        const dr = deltas[i][1];
+        let nf = f + df;
+        let nr = r + dr;
+        while (nf >= 0 && nf < 8 && nr >= 0 && nr < 8) {
+          const toSq = (nr << 3) | nf;
+          const target = sqs[toSq];
+          if (target === EMPTY) {
+            out[n++] = encodeMove(sq, toSq, PROMO_NONE);
+          } else {
+            if (isWhitePiece(target) !== white) {
+              out[n++] = encodeMove(sq, toSq, PROMO_NONE);
+            }
+            break;
+          }
+          nf += df;
+          nr += dr;
+        }
+      }
+    } else if (p === WK || p === BK) {
+      for (let i = 0; i < 8; i += 1) {
+        const nf = f + KING_DELTAS[i][0];
+        const nr = r + KING_DELTAS[i][1];
+        if (nf >= 0 && nf < 8 && nr >= 0 && nr < 8) {
+          const toSq = (nr << 3) | nf;
+          const target = sqs[toSq];
+          if (target === EMPTY || isWhitePiece(target) !== white) {
+            out[n++] = encodeMove(sq, toSq, PROMO_NONE);
+          }
+        }
+      }
+      const enemy = !white;
+      if (white) {
+        if ((board.castling & (CASTLE_WK | CASTLE_WQ)) !== 0 && !board.isAttacked(sq, enemy)) {
+          if (
+            (board.castling & CASTLE_WK) !== 0 &&
+            sqs[5] === EMPTY &&
+            sqs[6] === EMPTY &&
+            !board.isAttacked(5, enemy) &&
+            !board.isAttacked(6, enemy)
+          ) {
+            out[n++] = encodeMove(4, 6, PROMO_NONE);
+          }
+          if (
+            (board.castling & CASTLE_WQ) !== 0 &&
+            sqs[1] === EMPTY &&
+            sqs[2] === EMPTY &&
+            sqs[3] === EMPTY &&
+            !board.isAttacked(2, enemy) &&
+            !board.isAttacked(3, enemy)
+          ) {
+            out[n++] = encodeMove(4, 2, PROMO_NONE);
+          }
+        }
+      } else if ((board.castling & (CASTLE_BK | CASTLE_BQ)) !== 0 && !board.isAttacked(sq, enemy)) {
+        if (
+          (board.castling & CASTLE_BK) !== 0 &&
+          sqs[61] === EMPTY &&
+          sqs[62] === EMPTY &&
+          !board.isAttacked(61, enemy) &&
+          !board.isAttacked(62, enemy)
+        ) {
+          out[n++] = encodeMove(60, 62, PROMO_NONE);
+        }
+        if (
+          (board.castling & CASTLE_BQ) !== 0 &&
+          sqs[57] === EMPTY &&
+          sqs[58] === EMPTY &&
+          sqs[59] === EMPTY &&
+          !board.isAttacked(58, enemy) &&
+          !board.isAttacked(59, enemy)
+        ) {
+          out[n++] = encodeMove(60, 58, PROMO_NONE);
+        }
+      }
+    }
+  }
+  return n;
+}
+
+/**
+ * Zero-allocation tactical (captures + queen promotions) move generator.
+ * Optionally appends direct quiet checking moves (used at ply 0 of quiescence).
+ */
+export function pseudoLegalTacticalMovesInto(board, out, includeQuietChecks = false) {
+  let n = 0;
+  const white = board.turnWhite;
+  const sqs = board.squares;
+  const dir = white ? 1 : -1;
+  const startRank = white ? 1 : 6;
+  const promRank = white ? 7 : 0;
+  const enemyKingSq = white ? board.blackKingSq : board.whiteKingSq;
+  const ekf = enemyKingSq & 7;
+  const ekr = enemyKingSq >> 3;
+
+  for (let sq = 0; sq < 64; sq += 1) {
+    const p = sqs[sq];
+    if (p === EMPTY) continue;
+    if (white ? !isWhitePiece(p) : !isBlackPiece(p)) continue;
+
+    const f = sq & 7;
+    const r = sq >> 3;
+
+    if (p === WP || p === BP) {
+      const nr = r + dir;
+      if (nr >= 0 && nr < 8) {
+        const fwdSq = (nr << 3) | f;
+        if (sqs[fwdSq] === EMPTY) {
+          if (nr === promRank) {
+            out[n++] = encodeMove(sq, fwdSq, PROMO_Q);
+          } else if (includeQuietChecks) {
+            // Direct pawn check after single push
+            if (nr + dir === ekr && Math.abs(f - ekf) === 1) {
+              out[n++] = encodeMove(sq, fwdSq, PROMO_NONE);
+            }
+            if (r === startRank) {
+              const r2 = r + 2 * dir;
+              const fwd2 = (r2 << 3) | f;
+              if (sqs[fwd2] === EMPTY && r2 + dir === ekr && Math.abs(f - ekf) === 1) {
+                out[n++] = encodeMove(sq, fwd2, PROMO_NONE);
+              }
+            }
+          }
+        }
+        for (let df = -1; df <= 1; df += 2) {
+          const nf = f + df;
+          if (nf >= 0 && nf < 8) {
+            const toSq = (nr << 3) | nf;
+            const target = sqs[toSq];
+            const isEnemy = target !== EMPTY && (white ? isBlackPiece(target) : isWhitePiece(target));
+            if (isEnemy) {
+              out[n++] = encodeMove(sq, toSq, nr === promRank ? PROMO_Q : PROMO_NONE);
+            } else if (board.epSquare >= 0 && toSq === board.epSquare) {
+              out[n++] = encodeMove(sq, toSq, PROMO_NONE);
+            }
+          }
+        }
+      }
+    } else if (p === WN || p === BN) {
+      for (let i = 0; i < 8; i += 1) {
+        const nf = f + KNIGHT_DELTAS[i][0];
+        const nr = r + KNIGHT_DELTAS[i][1];
+        if (nf >= 0 && nf < 8 && nr >= 0 && nr < 8) {
+          const toSq = (nr << 3) | nf;
+          const target = sqs[toSq];
+          if (target !== EMPTY) {
+            if (isWhitePiece(target) !== white) {
+              out[n++] = encodeMove(sq, toSq, PROMO_NONE);
+            }
+          } else if (includeQuietChecks) {
+            const dfk = Math.abs(nf - ekf);
+            const drk = Math.abs(nr - ekr);
+            if ((dfk === 1 && drk === 2) || (dfk === 2 && drk === 1)) {
+              out[n++] = encodeMove(sq, toSq, PROMO_NONE);
+            }
+          }
+        }
+      }
+    } else if (p === WB || p === BB || p === WR || p === BR || p === WQ || p === BQ) {
+      const isDiag = p === WB || p === BB || p === WQ || p === BQ;
+      const isOrtho = p === WR || p === BR || p === WQ || p === BQ;
+      const deltas =
+        p === WB || p === BB
+          ? BISHOP_DELTAS
+          : p === WR || p === BR
+            ? ROOK_DELTAS
+            : QUEEN_DELTAS;
+      for (let i = 0; i < deltas.length; i += 1) {
+        const df = deltas[i][0];
+        const dr = deltas[i][1];
+        let nf = f + df;
+        let nr = r + dr;
+        while (nf >= 0 && nf < 8 && nr >= 0 && nr < 8) {
+          const toSq = (nr << 3) | nf;
+          const target = sqs[toSq];
+          if (target !== EMPTY) {
+            if (isWhitePiece(target) !== white) {
+              out[n++] = encodeMove(sq, toSq, PROMO_NONE);
+            }
+            break;
+          }
+          if (includeQuietChecks) {
+            const alignedOrtho = isOrtho && (nf === ekf || nr === ekr);
+            const alignedDiag = isDiag && Math.abs(nf - ekf) === Math.abs(nr - ekr);
+            if (alignedOrtho || alignedDiag) {
+              // Verify clear ray from toSq to enemyKingSq
+              const stepF = ekf === nf ? 0 : ekf > nf ? 1 : -1;
+              const stepR = ekr === nr ? 0 : ekr > nr ? 1 : -1;
+              let cf = nf + stepF;
+              let cr = nr + stepR;
+              let clear = true;
+              while (cf !== ekf || cr !== ekr) {
+                const midSq = (cr << 3) | cf;
+                if (midSq !== sq && sqs[midSq] !== EMPTY) {
+                  clear = false;
+                  break;
+                }
+                cf += stepF;
+                cr += stepR;
+              }
+              if (clear) {
+                out[n++] = encodeMove(sq, toSq, PROMO_NONE);
+              }
+            }
+          }
+          nf += df;
+          nr += dr;
+        }
+      }
+    } else if (p === WK || p === BK) {
+      for (let i = 0; i < 8; i += 1) {
+        const nf = f + KING_DELTAS[i][0];
+        const nr = r + KING_DELTAS[i][1];
+        if (nf >= 0 && nf < 8 && nr >= 0 && nr < 8) {
+          const toSq = (nr << 3) | nf;
+          const target = sqs[toSq];
+          if (target !== EMPTY && isWhitePiece(target) !== white) {
+            out[n++] = encodeMove(sq, toSq, PROMO_NONE);
+          }
+        }
+      }
+    }
+  }
+  return n;
+}
+
 export function pseudoLegalTacticalMoves(board) {
   const moves = [];
   const white = board.turnWhite;

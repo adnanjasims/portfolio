@@ -18,8 +18,8 @@ export const PROJECTS = [
     label: "CHESS ENGINE",
     title: "Chess Engine, local Web Worker & UCI engine",
     description:
-      "Playable chess engine running natively in a dedicated browser Web Worker, ported from my C++/Python UCI engine. Uses iterative deepening Principal Variation Search (PVS) with aspiration windows, incremental 64-bit Zobrist hashing, a 1M-entry transposition table, logarithmic LMR, adaptive null-move pruning, SEE capture ordering, and capture-only quiescence with check evasions. Pairs Texel-tuned PeSTO tapered evaluation and AlphaZero-inspired policy-prior ordering with exact endgame recognizers (KBN vs K, KP vs K, opposite-colored bishops) and a Zobrist master opening book.",
-    stack: "JavaScript (Web Worker), Python, C++, React, UCI",
+      "Playable chess engine running in a dedicated browser Web Worker with background pondering and real-time Multi-PV candidate arrows. Uses iterative deepening PVS with aspiration windows, incremental Zobrist + pawn/non-pawn hashes, a 1M-entry transposition table, Singular Extensions + Multi-Cut, ProbCut, 1/2/4-ply Continuation & Capture History, Pawn/Non-Pawn Correction History, cutnode-aware LMR, check-inclusive quiescence, and smart soft/hard time management. Combines a quantized incremental SCReLU NNUE with Texel-tuned PeSTO evaluation, exact endgame recognizers (KBN vs K, KP vs K, opposite-colored bishops), and a Zobrist master opening book.",
+    stack: "JavaScript (Web Worker), PyTorch (NNUE), Python, C++, React, UCI",
     liveSectionId: "chess",
   },
   {
