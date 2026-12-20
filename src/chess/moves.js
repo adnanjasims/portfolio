@@ -228,6 +228,100 @@ export function pseudoLegalMoves(board) {
   return moves;
 }
 
+export function pseudoLegalTacticalMoves(board) {
+  const moves = [];
+  const white = board.turnWhite;
+  const sqs = board.squares;
+  const dir = white ? 1 : -1;
+  const promRank = white ? 7 : 0;
+
+  for (let sq = 0; sq < 64; sq += 1) {
+    const p = sqs[sq];
+    if (p === EMPTY) continue;
+    if (white ? !isWhitePiece(p) : !isBlackPiece(p)) continue;
+
+    const f = sq & 7;
+    const r = sq >> 3;
+
+    if (p === WP || p === BP) {
+      const nr = r + dir;
+      if (nr >= 0 && nr < 8) {
+        // Quiet queen promotion
+        if (nr === promRank) {
+          const fwdSq = (nr << 3) | f;
+          if (sqs[fwdSq] === EMPTY) {
+            moves.push(encodeMove(sq, fwdSq, PROMO_Q));
+          }
+        }
+        // Pawn captures & en passant
+        for (let df = -1; df <= 1; df += 2) {
+          const nf = f + df;
+          if (nf >= 0 && nf < 8) {
+            const toSq = (nr << 3) | nf;
+            const target = sqs[toSq];
+            const isEnemy = target !== EMPTY && (white ? isBlackPiece(target) : isWhitePiece(target));
+            if (isEnemy) {
+              moves.push(encodeMove(sq, toSq, nr === promRank ? PROMO_Q : PROMO_NONE));
+            } else if (board.epSquare >= 0 && toSq === board.epSquare) {
+              moves.push(encodeMove(sq, toSq, PROMO_NONE));
+            }
+          }
+        }
+      }
+    } else if (p === WN || p === BN) {
+      for (let i = 0; i < KNIGHT_DELTAS.length; i += 1) {
+        const nf = f + KNIGHT_DELTAS[i][0];
+        const nr = r + KNIGHT_DELTAS[i][1];
+        if (nf >= 0 && nf < 8 && nr >= 0 && nr < 8) {
+          const toSq = (nr << 3) | nf;
+          const target = sqs[toSq];
+          if (target !== EMPTY && isWhitePiece(target) !== white) {
+            moves.push(encodeMove(sq, toSq, PROMO_NONE));
+          }
+        }
+      }
+    } else if (p === WB || p === BB || p === WR || p === BR || p === WQ || p === BQ) {
+      const deltas =
+        p === WB || p === BB
+          ? BISHOP_DELTAS
+          : p === WR || p === BR
+            ? ROOK_DELTAS
+            : QUEEN_DELTAS;
+      for (let i = 0; i < deltas.length; i += 1) {
+        const df = deltas[i][0];
+        const dr = deltas[i][1];
+        let nf = f + df;
+        let nr = r + dr;
+        while (nf >= 0 && nf < 8 && nr >= 0 && nr < 8) {
+          const toSq = (nr << 3) | nf;
+          const target = sqs[toSq];
+          if (target !== EMPTY) {
+            if (isWhitePiece(target) !== white) {
+              moves.push(encodeMove(sq, toSq, PROMO_NONE));
+            }
+            break;
+          }
+          nf += df;
+          nr += dr;
+        }
+      }
+    } else if (p === WK || p === BK) {
+      for (let i = 0; i < KING_DELTAS.length; i += 1) {
+        const nf = f + KING_DELTAS[i][0];
+        const nr = r + KING_DELTAS[i][1];
+        if (nf >= 0 && nf < 8 && nr >= 0 && nr < 8) {
+          const toSq = (nr << 3) | nf;
+          const target = sqs[toSq];
+          if (target !== EMPTY && isWhitePiece(target) !== white) {
+            moves.push(encodeMove(sq, toSq, PROMO_NONE));
+          }
+        }
+      }
+    }
+  }
+  return moves;
+}
+
 export function legalMoves(board) {
   const pseudo = pseudoLegalMoves(board);
   const result = [];

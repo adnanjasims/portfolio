@@ -176,6 +176,7 @@ export default function ArcadeMenu({
   selectedProjectId = PROJECTS[0].id,
   onChangeSelection,
   onMoveSelection,
+  onJumpSection,
 }) {
   const listRef = useRef(null);
   const rowRefs = useRef({});
@@ -240,7 +241,14 @@ export default function ArcadeMenu({
 
           if (isFeatured) {
             return (
-              <div key={proj.id} className="mb-2 flex-shrink-0">
+              <div
+                key={proj.id}
+                className={`mb-2 flex flex-shrink-0 items-stretch rounded-sm border-2 transition-none ${
+                  isSelected
+                    ? "border-amber-200 bg-amber-400 text-black"
+                    : "border-amber-400/75 bg-amber-950/30 text-white hover:bg-amber-900/35"
+                }`}
+              >
                 <button
                   ref={(node) => {
                     rowRefs.current[proj.id] = node;
@@ -258,11 +266,7 @@ export default function ArcadeMenu({
                     }
                   }}
                   onFocus={() => onChangeSelection?.(proj.id)}
-                  className={`flex w-full cursor-pointer items-start gap-3 rounded-sm border-2 px-3 py-3 text-left transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
-                    isSelected
-                      ? "border-amber-200 bg-amber-400 text-black"
-                      : "border-amber-400/75 bg-amber-950/30 text-white hover:bg-amber-900/35"
-                  }`}
+                  className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 px-3 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
                   style={{ fontFamily: '"Press Start 2P", cursive' }}
                 >
                   <span
@@ -271,9 +275,9 @@ export default function ArcadeMenu({
                   >
                     <Logo className="h-9 w-9" />
                   </span>
-                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[11px] leading-tight sm:text-[12px]">
+                      <span className="text-[10.5px] leading-tight sm:text-[11.5px]">
                         {proj.label}
                       </span>
                       <span
@@ -303,10 +307,26 @@ export default function ArcadeMenu({
                       </p>
                     )}
                   </div>
-                  {isSelected && (
+                  {isSelected && !proj.liveSectionId && (
                     <span className="mt-1 flex-shrink-0 text-[10px] opacity-85">&gt;</span>
                   )}
                 </button>
+                {proj.liveSectionId && (
+                  <div className="flex shrink-0 items-center pr-2.5">
+                    <button
+                      type="button"
+                      onClick={() => onJumpSection?.(proj.liveSectionId)}
+                      className={`cursor-pointer whitespace-nowrap rounded-sm border-2 px-2.5 py-2 text-[7.5px] uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 sm:text-[8px] ${
+                        isSelected
+                          ? "border-black bg-black text-emerald-300 hover:bg-neutral-900"
+                          : "border-emerald-300 bg-emerald-400 text-black hover:bg-emerald-300"
+                      }`}
+                      style={{ fontFamily: '"Press Start 2P", cursive' }}
+                    >
+                      Try it live
+                    </button>
+                  </div>
+                )}
               </div>
             );
           }

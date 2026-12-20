@@ -254,6 +254,7 @@ function App() {
                 onChangeSelection={setSelectedProjectId}
                 onMoveSelection={handleMoveSelection}
                 onSelectProject={setActiveProject}
+                onJumpSection={handleJumpSection}
               />
             </ArcadeCabinet>
           </section>
@@ -384,7 +385,7 @@ function App() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="project-modal-title"
-            className="arcade-screen w-full max-w-lg rounded border-4 border-amber-500/80 bg-black p-6 shadow-[0_0_30px_rgba(251,191,36,0.2)]"
+            className="arcade-screen max-h-[85vh] w-full max-w-xl overflow-y-auto rounded border-4 border-amber-500/80 bg-black p-6 shadow-[0_0_30px_rgba(251,191,36,0.2)]"
           >
             <h2
               id="project-modal-title"
@@ -403,12 +404,42 @@ function App() {
               <p className="text-[15px] leading-relaxed text-white/90">
                 {activeProjectData.description}
               </p>
+
+              {activeProjectData.howItWorks && activeProjectData.howItWorks.length > 0 && (
+                <div className="rounded border border-emerald-500/35 bg-emerald-950/20 p-3.5">
+                  <h3
+                    className="mb-2.5 text-[10px] uppercase tracking-wider text-emerald-300"
+                    style={PIXEL_FONT}
+                  >
+                    How It Works
+                  </h3>
+                  <ul className="list-disc space-y-2 pl-5 text-[13.5px] leading-relaxed text-white/85">
+                    {activeProjectData.howItWorks.map((item, idx) => (
+                      <li key={idx}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               <p className="text-[15px] leading-relaxed text-amber-200/75">
                 Stack: {activeProjectData.stack}
               </p>
 
-              {(activeProjectData.githubUrl || activeProjectData.liveUrl) && (
+              {(activeProjectData.liveSectionId || activeProjectData.githubUrl || activeProjectData.liveUrl) && (
                 <div className="flex flex-wrap gap-2 pt-1">
+                  {activeProjectData.liveSectionId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveProject(null);
+                        handleJumpSection(activeProjectData.liveSectionId);
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-2 rounded border-2 border-emerald-300 bg-emerald-400 px-4 py-2 text-[10px] uppercase tracking-wider text-black transition hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+                      style={PIXEL_FONT}
+                    >
+                      <span>Try it live</span>
+                    </button>
+                  )}
                   {activeProjectData.githubUrl && (
                     <a
                       href={activeProjectData.githubUrl}

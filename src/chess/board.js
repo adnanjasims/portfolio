@@ -179,6 +179,43 @@ export function uciToMove(uciIn) {
 
 const INITIAL_UNDO_CAP = 512;
 
+// ---- Deterministic 64-bit Zobrist tables (hi/lo 32-bit pairs) ----
+export const Z_PIECE_HI = new Uint32Array(13 * 64);
+export const Z_PIECE_LO = new Uint32Array(13 * 64);
+export const Z_CASTLE_HI = new Uint32Array(16);
+export const Z_CASTLE_LO = new Uint32Array(16);
+export const Z_EP_HI = new Uint32Array(8);
+export const Z_EP_LO = new Uint32Array(8);
+export let Z_SIDE_HI = 0;
+export let Z_SIDE_LO = 0;
+
+(() => {
+  let state = 0x9e3779b9 >>> 0;
+  const next32 = () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return (t ^ (t >>> 14)) >>> 0;
+  };
+  for (let p = 1; p <= 12; p += 1) {
+    const base = p * 64;
+    for (let sq = 0; sq < 64; sq += 1) {
+      Z_PIECE_HI[base + sq] = next32();
+      Z_PIECE_LO[base + sq] = next32();
+    }
+  }
+  for (let i = 0; i < 16; i += 1) {
+    Z_CASTLE_HI[i] = next32();
+    Z_CASTLE_LO[i] = next32();
+  }
+  for (let i = 0; i < 8; i += 1) {
+    Z_EP_HI[i] = next32();
+    Z_EP_LO[i] = next32();
+  }
+  Z_SIDE_HI = next32();
+  Z_SIDE_LO = next32();
+})();
+
 export class Board {
   constructor() {
     this.squares = new Uint8Array(64);
@@ -189,6 +226,8 @@ export class Board {
     this.fullmoveNumber = 1;
     this.whiteKingSq = -1;
     this.blackKingSq = -1;
+    this.zobristHi = 0;
+    this.zobristLo = 0;
 
     this._undoCap = INITIAL_UNDO_CAP;
     this._undoCaptured = new Uint8Array(INITIAL_UNDO_CAP);
@@ -197,6 +236,8 @@ export class Board {
     this._undoHalfmove = new Int16Array(INITIAL_UNDO_CAP);
     this._undoWkSq = new Int8Array(INITIAL_UNDO_CAP);
     this._undoBkSq = new Int8Array(INITIAL_UNDO_CAP);
+    this._undoZHi = new Uint32Array(INITIAL_UNDO_CAP);
+    this._undoZLo = new Uint32Array(INITIAL_UNDO_CAP);
     this._undoTop = 0;
   }
 
@@ -217,13 +258,48 @@ export class Board {
       next.set(arr);
       return next;
     };
+    const growU32 = (arr) => {
+      const next = new Uint32Array(nextCap);
+      next.set(arr);
+      return next;
+    };
     this._undoCaptured = growU8(this._undoCaptured);
     this._undoCastling = growU8(this._undoCastling);
     this._undoEp = growI8(this._undoEp);
     this._undoHalfmove = growI16(this._undoHalfmove);
     this._undoWkSq = growI8(this._undoWkSq);
     this._undoBkSq = growI8(this._undoBkSq);
+    this._undoZHi = growU32(this._undoZHi);
+    this._undoZLo = growU32(this._undoZLo);
     this._undoCap = nextCap;
+  }
+
+  recomputeZobrist() {
+    let hi = 0;
+    let lo = 0;
+    const sqs = this.squares;
+    for (let sq = 0; sq < 64; sq += 1) {
+      const p = sqs[sq];
+      if (p !== EMPTY) {
+        const idx = (p << 6) | sq;
+        hi ^= Z_PIECE_HI[idx];
+        lo ^= Z_PIECE_LO[idx];
+      }
+    }
+    const cr = this.castling & 15;
+    hi ^= Z_CASTLE_HI[cr];
+    lo ^= Z_CASTLE_LO[cr];
+    if (this.epSquare >= 0) {
+      const f = this.epSquare & 7;
+      hi ^= Z_EP_HI[f];
+      lo ^= Z_EP_LO[f];
+    }
+    if (!this.turnWhite) {
+      hi ^= Z_SIDE_HI;
+      lo ^= Z_SIDE_LO;
+    }
+    this.zobristHi = hi >>> 0;
+    this.zobristLo = lo >>> 0;
   }
 
   copy() {
@@ -236,6 +312,8 @@ export class Board {
     b.fullmoveNumber = this.fullmoveNumber;
     b.whiteKingSq = this.whiteKingSq;
     b.blackKingSq = this.blackKingSq;
+    b.zobristHi = this.zobristHi;
+    b.zobristLo = this.zobristLo;
     return b;
   }
 
@@ -291,6 +369,7 @@ export class Board {
     this.halfmoveClock = parts.length > 4 ? Number.parseInt(parts[4], 10) || 0 : 0;
     this.fullmoveNumber = parts.length > 5 ? Number.parseInt(parts[5], 10) || 1 : 1;
     this._undoTop = 0;
+    this.recomputeZobrist();
   }
 
   getFen(includeClocks = true) {
@@ -419,6 +498,39 @@ export class Board {
     return this.isAttacked(ksq, !white);
   }
 
+  makeNullMove() {
+    if (this._undoTop >= this._undoCap) {
+      this._growUndo();
+    }
+    const idx = this._undoTop;
+    this._undoTop += 1;
+    const epBefore = this.epSquare;
+    this._undoEp[idx] = epBefore;
+    this._undoZHi[idx] = this.zobristHi;
+    this._undoZLo[idx] = this.zobristLo;
+
+    let hi = this.zobristHi ^ Z_SIDE_HI;
+    let lo = this.zobristLo ^ Z_SIDE_LO;
+    if (epBefore >= 0) {
+      const f = epBefore & 7;
+      hi ^= Z_EP_HI[f];
+      lo ^= Z_EP_LO[f];
+    }
+    this.epSquare = -1;
+    this.turnWhite = !this.turnWhite;
+    this.zobristHi = hi >>> 0;
+    this.zobristLo = lo >>> 0;
+  }
+
+  unmakeNullMove() {
+    this._undoTop -= 1;
+    const idx = this._undoTop;
+    this.epSquare = this._undoEp[idx];
+    this.zobristHi = this._undoZHi[idx];
+    this.zobristLo = this._undoZLo[idx];
+    this.turnWhite = !this.turnWhite;
+  }
+
   makeMove(move) {
     const fromSq = move & 63;
     const toSq = (move >> 6) & 63;
@@ -439,14 +551,39 @@ export class Board {
     this._undoHalfmove[idx] = this.halfmoveClock;
     this._undoWkSq[idx] = this.whiteKingSq;
     this._undoBkSq[idx] = this.blackKingSq;
+    this._undoZHi[idx] = this.zobristHi;
+    this._undoZLo[idx] = this.zobristLo;
+
+    let hi = this.zobristHi ^ Z_SIDE_HI;
+    let lo = this.zobristLo ^ Z_SIDE_LO;
+    if (epBefore >= 0) {
+      const epf = epBefore & 7;
+      hi ^= Z_EP_HI[epf];
+      lo ^= Z_EP_LO[epf];
+    }
+
+    // Remove moving piece from origin
+    const fromIdx = (piece << 6) | fromSq;
+    hi ^= Z_PIECE_HI[fromIdx];
+    lo ^= Z_PIECE_LO[fromIdx];
 
     let captured = EMPTY;
     if ((piece === WP || piece === BP) && epBefore >= 0 && toSq === epBefore) {
       const capSq = piece === WP ? epBefore - 8 : epBefore + 8;
       captured = sqs[capSq];
       sqs[capSq] = EMPTY;
+      if (captured !== EMPTY) {
+        const capIdx = (captured << 6) | capSq;
+        hi ^= Z_PIECE_HI[capIdx];
+        lo ^= Z_PIECE_LO[capIdx];
+      }
     } else {
       captured = sqs[toSq];
+      if (captured !== EMPTY) {
+        const capIdx = (captured << 6) | toSq;
+        hi ^= Z_PIECE_HI[capIdx];
+        lo ^= Z_PIECE_LO[capIdx];
+      }
     }
     this._undoCaptured[idx] = captured;
 
@@ -462,22 +599,38 @@ export class Board {
     if (fromSq === 56 || toSq === 56) this.castling &= ~CASTLE_BQ;
     if (fromSq === 63 || toSq === 63) this.castling &= ~CASTLE_BK;
 
+    if (this.castling !== castlingBefore) {
+      hi ^= Z_CASTLE_HI[castlingBefore & 15] ^ Z_CASTLE_HI[this.castling & 15];
+      lo ^= Z_CASTLE_LO[castlingBefore & 15] ^ Z_CASTLE_LO[this.castling & 15];
+    }
+
     this.epSquare = -1;
     if ((piece === WP || piece === BP) && Math.abs((toSq >> 3) - (fromSq >> 3)) === 2) {
       this.epSquare = (fromSq + toSq) >> 1;
+      const newEpf = this.epSquare & 7;
+      hi ^= Z_EP_HI[newEpf];
+      lo ^= Z_EP_LO[newEpf];
     }
 
     if ((piece === WK || piece === BK) && Math.abs(toSq - fromSq) === 2) {
       const kingSide = toSq > fromSq;
       const rookFrom = kingSide ? fromSq + 3 : fromSq - 4;
       const rookTo = kingSide ? fromSq + 1 : fromSq - 1;
-      sqs[rookTo] = sqs[rookFrom];
+      const rookPiece = sqs[rookFrom];
+      sqs[rookTo] = rookPiece;
       sqs[rookFrom] = EMPTY;
+      const rFromIdx = (rookPiece << 6) | rookFrom;
+      const rToIdx = (rookPiece << 6) | rookTo;
+      hi ^= Z_PIECE_HI[rFromIdx] ^ Z_PIECE_HI[rToIdx];
+      lo ^= Z_PIECE_LO[rFromIdx] ^ Z_PIECE_LO[rToIdx];
     }
 
     const placedPiece = promo ? (this.turnWhite ? promo : promo + 6) : piece;
     sqs[fromSq] = EMPTY;
     sqs[toSq] = placedPiece;
+    const toIdx = (placedPiece << 6) | toSq;
+    hi ^= Z_PIECE_HI[toIdx];
+    lo ^= Z_PIECE_LO[toIdx];
 
     if (piece === WP || piece === BP || captured !== EMPTY) {
       this.halfmoveClock = 0;
@@ -489,6 +642,8 @@ export class Board {
       this.fullmoveNumber += 1;
     }
     this.turnWhite = !this.turnWhite;
+    this.zobristHi = hi >>> 0;
+    this.zobristLo = lo >>> 0;
   }
 
   unmakeMove(move) {
@@ -532,6 +687,8 @@ export class Board {
     this.halfmoveClock = this._undoHalfmove[idx];
     this.whiteKingSq = this._undoWkSq[idx];
     this.blackKingSq = this._undoBkSq[idx];
+    this.zobristHi = this._undoZHi[idx];
+    this.zobristLo = this._undoZLo[idx];
   }
 }
 

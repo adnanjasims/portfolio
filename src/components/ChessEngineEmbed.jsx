@@ -14,8 +14,8 @@ const MATE_THRESHOLD = 90000;
 
 const DIFFICULTY_CONFIG = {
   easy: { label: "EASY", depth: 4, timeLimit: 0.5, dotClass: "bg-emerald-400" },
-  medium: { label: "MED", depth: 8, timeLimit: 1.8, dotClass: "bg-amber-400" },
-  hard: { label: "HARD", depth: 14, timeLimit: 4.0, dotClass: "bg-rose-400" },
+  medium: { label: "MED", depth: 10, timeLimit: 1.8, dotClass: "bg-amber-400" },
+  hard: { label: "HARD", depth: 18, timeLimit: 4.0, dotClass: "bg-rose-400" },
 };
 
 const INITIAL_LEGAL_MOVES = getLegalState(START_FEN).moves;
@@ -87,20 +87,6 @@ function whiteBarPercent(cp) {
     return cp >= 0 ? 96 : 4;
   }
   return 50 + Math.tanh(cp / 420) * 46;
-}
-
-function PixelKnightIcon({ className = "h-7 w-7" }) {
-  return (
-    <svg viewBox="0 0 16 16" className={className} fill="currentColor" aria-hidden="true" style={{ imageRendering: "pixelated" }}>
-      <rect x="6" y="2" width="4" height="2" />
-      <rect x="4" y="4" width="7" height="2" />
-      <rect x="3" y="6" width="8" height="2" />
-      <rect x="5" y="7" width="1" height="1" fill="#041009" />
-      <rect x="7" y="8" width="4" height="3" />
-      <rect x="5" y="11" width="6" height="2" />
-      <rect x="4" y="13" width="8" height="2" />
-    </svg>
-  );
 }
 
 function PixelUndoArrowIcon({ className = "h-4 w-4" }) {
@@ -217,7 +203,6 @@ export default function ChessEngineEmbed() {
   ]);
   const [pendingPromo, setPendingPromo] = useState(null);
   const [evalCp, setEvalCp] = useState(0);
-  const [searchMeta, setSearchMeta] = useState(null);
   const [whiteClockSec, setWhiteClockSec] = useState(CLOCK_SECONDS);
   const [blackClockSec, setBlackClockSec] = useState(CLOCK_SECONDS);
   const [clickSeq, setClickSeq] = useState({
@@ -394,7 +379,6 @@ export default function ChessEngineEmbed() {
         setHintFrom(null);
         setHintTo(null);
         setEvalCp(nextEval);
-        setSearchMeta({ depth: res.depth, nodes: res.nodes, fromBook: res.fromBook });
         setMoveLog((prev) => [...prev, applied.san]);
         setSnapshots((prev) => [
           ...prev,
@@ -451,7 +435,6 @@ export default function ChessEngineEmbed() {
       setHintText("");
       setPendingPromo(null);
       setEvalCp(0);
-      setSearchMeta(null);
       setMoveLog([]);
       setSnapshots([
         {
@@ -694,39 +677,6 @@ export default function ChessEngineEmbed() {
 
       {/* Chess Club x Arcade Cabinet Frame */}
       <div className="overflow-hidden rounded-xl border-[6px] border-[#3c2a1a] bg-gradient-to-b from-[#1f160e] via-[#131914] to-[#08120c] shadow-[0_30px_70px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(251,191,36,0.18)]">
-        {/* Top Club Marquee */}
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center border-b-4 border-[#3c2a1a] bg-gradient-to-b from-[#0f2919] to-[#07180e] px-5 py-3">
-          <div className="flex items-center gap-2 justify-self-start text-amber-300/90">
-            <PixelKnightIcon className="h-5 w-5" />
-            <span className="hidden text-[9px] uppercase tracking-wider sm:inline" style={PIXEL_FONT}>
-              BOARD 01
-            </span>
-          </div>
-
-          <p
-            className="justify-self-center text-center text-[11px] uppercase tracking-[0.28em] text-amber-300 drop-shadow-[0_0_10px_rgba(251,191,36,0.3)] sm:text-[13px]"
-            style={PIXEL_FONT}
-          >
-            CHESS ENGINE
-          </p>
-
-          <div className="flex items-center gap-2 justify-self-end">
-            <span
-              className={`h-2 w-2 rounded-full ${
-                thinking || hinting
-                  ? "animate-pulse bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]"
-                  : "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]"
-              }`}
-            />
-            <span
-              className="hidden text-[8.5px] uppercase tracking-wider text-emerald-300/85 sm:inline"
-              style={PIXEL_FONT}
-            >
-              {thinking ? "BUSY" : "READY"}
-            </span>
-          </div>
-        </div>
-
         {/* Checkered Chessboard Border Housing */}
         <div className="mx-3 mt-4 rounded border-4 border-[#275D38] bg-[#0a1d12] p-2 shadow-[inset_0_0_40px_rgba(0,0,0,0.8)] sm:mx-5 sm:mt-5 sm:p-2.5">
           <div
@@ -1107,19 +1057,6 @@ export default function ChessEngineEmbed() {
                 </button>
               );
             })}
-          </div>
-
-          {/* Local Engine Status Badge */}
-          <div className="rounded border-2 border-[#8c6a2b]/70 bg-gradient-to-b from-[#2f2310] to-[#1a1308] px-3 py-1.5 text-center">
-            <p className="text-[8px] uppercase tracking-widest text-amber-300/90" style={PIXEL_FONT}>
-              {thinking
-                ? "THINKING..."
-                : searchMeta
-                  ? searchMeta.fromBook
-                    ? "BOOK · ALPHA-BETA"
-                    : `DEPTH ${searchMeta.depth} · ALPHA-BETA`
-                  : "LOCAL WORKER · ALPHA-BETA"}
-            </p>
           </div>
         </div>
       </div>

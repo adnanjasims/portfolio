@@ -1,5 +1,6 @@
 /**
- * Dedicated Web Worker running the ported C++ alpha-beta search off the main UI thread.
+ * Dedicated Web Worker running the PVS + PeSTO + Endgame + Opening Book
+ * chess engine off the main UI thread.
  */
 import { Board } from "./board.js";
 import { clearTranspositionTable, search } from "./search.js";
@@ -24,9 +25,11 @@ self.onmessage = (event) => {
         requestId,
         bestmove: res.bestMoveUci,
         score: res.score,
+        winProb: res.winProb,
         depth: res.depth,
         nodes: res.nodes,
         fromBook: res.fromBook,
+        pv: res.pv,
       });
     } catch (err) {
       self.postMessage({

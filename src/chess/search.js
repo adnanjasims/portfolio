@@ -1,7 +1,13 @@
 /**
- * Alpha-beta search with iterative deepening, PVS, LMR, null-move pruning,
- * quiescence, SEE move ordering, Zobrist TT, and opening book.
- * Ported directly from chess-engine/cpp/src/search.cpp.
+ * High-strength PVS alpha-beta chess search with:
+ * - Incremental 64-bit Zobrist hashing & 1M-entry ply-normalized Transposition Table
+ * - Fast capture-only quiescence with in-check evasions, delta pruning & SEE filtering
+ * - Lazy legality validation (skip full move validation on early beta cutoffs)
+ * - Root PVS + Aspiration Windows + Principal Variation (PV) extraction
+ * - Logarithmic LMR, Adaptive Null-Move Pruning, IIR, Razoring, RFP, Futility, LMP, SEE pruning
+ * - Check & 7th-rank passed-pawn extensions
+ * - AlphaZero-inspired Policy-Prior move ordering (TT, SEE, killers, countermove, piece-to history gravity)
+ * - Zobrist-indexed Master Opening Book & WDL win-probability value scaling
  */
 import {
   BB,
@@ -29,32 +35,38 @@ import {
   moveTo,
   moveToUci,
   pieceType,
-  uciToMove,
 } from "./board.js";
-import { evaluate } from "./evaluation.js";
-import { legalMoves } from "./moves.js";
+import { evalToWinProb, evaluate } from "./evaluation.js";
+import {
+  isInsufficientMaterial,
+  legalMoves,
+  pseudoLegalMoves,
+  pseudoLegalTacticalMoves,
+} from "./moves.js";
+import { probeOpeningBook } from "./openingBook.js";
 
 export const MATE_SCORE = 100000;
+export const MATE_BOUND = MATE_SCORE - 1000;
 export const INF = 1000000;
 
 const MAX_PLY = 64;
 const TT_EXACT = 0;
 const TT_ALPHA = 1;
 const TT_BETA = 2;
-const LMR_FULL_DEPTH_MOVES = 3;
-const LMR_REDUCTION_LIMIT = 3;
 
-// 512K transposition table entries (~12 MB flat typed arrays, zero GC).
-const TT_SIZE = 1 << 19;
+// 1M transposition table entries (~24 MB flat typed arrays, zero GC).
+const TT_SIZE = 1 << 20;
 const TT_MASK = TT_SIZE - 1;
 const TT_KEY_HI = new Uint32Array(TT_SIZE);
 const TT_KEY_LO = new Uint32Array(TT_SIZE);
 const TT_SCORE = new Int32Array(TT_SIZE);
 const TT_DEPTH = new Int16Array(TT_SIZE);
 const TT_FLAG = new Uint8Array(TT_SIZE);
+const TT_AGE = new Uint8Array(TT_SIZE);
 const TT_MOVE = new Int32Array(TT_SIZE);
 
 TT_DEPTH.fill(-1);
+let ttGeneration = 0;
 
 export function clearTranspositionTable() {
   TT_KEY_HI.fill(0);
@@ -62,127 +74,36 @@ export function clearTranspositionTable() {
   TT_SCORE.fill(0);
   TT_DEPTH.fill(-1);
   TT_FLAG.fill(0);
+  TT_AGE.fill(0);
   TT_MOVE.fill(0);
+  ttGeneration = 0;
 }
 
-// ---- Deterministic 64-bit Zobrist tables (hi/lo 32-bit pairs) ----
-
-const Z_PIECE_HI = new Uint32Array(12 * 64);
-const Z_PIECE_LO = new Uint32Array(12 * 64);
-const Z_CASTLE_HI = new Uint32Array(16);
-const Z_CASTLE_LO = new Uint32Array(16);
-const Z_EP_HI = new Uint32Array(8);
-const Z_EP_LO = new Uint32Array(8);
-let zSideHi = 0;
-let zSideLo = 0;
-
+// Precomputed logarithmic Late Move Reduction table: LMR_TABLE[depth][moveCount]
+const LMR_TABLE = Array.from({ length: 64 }, () => new Int8Array(64));
 (() => {
-  let state = 0x9e3779b9 >>> 0;
-  const next32 = () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return (t ^ (t >>> 14)) >>> 0;
-  };
-  for (let i = 0; i < 12 * 64; i += 1) {
-    Z_PIECE_HI[i] = next32();
-    Z_PIECE_LO[i] = next32();
+  for (let d = 1; d < 64; d += 1) {
+    for (let m = 1; m < 64; m += 1) {
+      LMR_TABLE[d][m] = Math.max(0, Math.floor(0.7 + (Math.log(d) * Math.log(m)) / 2.25));
+    }
   }
-  for (let i = 0; i < 16; i += 1) {
-    Z_CASTLE_HI[i] = next32();
-    Z_CASTLE_LO[i] = next32();
-  }
-  for (let i = 0; i < 8; i += 1) {
-    Z_EP_HI[i] = next32();
-    Z_EP_LO[i] = next32();
-  }
-  zSideHi = next32();
-  zSideLo = next32();
 })();
 
-let zobristHiOut = 0;
-let zobristLoOut = 0;
+// Late Move Pruning move-count thresholds by depth (depth 1..3)
+const LMP_LIMITS = new Int8Array([0, 7, 13, 21]);
 
-function computeZobrist(board) {
-  let hi = 0;
-  let lo = 0;
-  const sqs = board.squares;
-  for (let sq = 0; sq < 64; sq += 1) {
-    const p = sqs[sq];
-    if (p !== EMPTY) {
-      const idx = (p - 1) * 64 + sq;
-      hi ^= Z_PIECE_HI[idx];
-      lo ^= Z_PIECE_LO[idx];
-    }
-  }
-  const cr = board.castling & 15;
-  hi ^= Z_CASTLE_HI[cr];
-  lo ^= Z_CASTLE_LO[cr];
-  if (board.epSquare >= 0) {
-    const f = board.epSquare & 7;
-    hi ^= Z_EP_HI[f];
-    lo ^= Z_EP_LO[f];
-  }
-  if (!board.turnWhite) {
-    hi ^= zSideHi;
-    lo ^= zSideLo;
-  }
-  zobristHiOut = hi >>> 0;
-  zobristLoOut = lo >>> 0;
+// ---- Mate score TT ply normalization ----
+
+function scoreToTT(score, ply) {
+  if (score > MATE_BOUND) return score + ply;
+  if (score < -MATE_BOUND) return score - ply;
+  return score;
 }
 
-// ---- Opening Book ----
-
-const OPENING_BOOK = [
-  ["rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -", ["e2e4", "d2d4", "c2c4", "g1f3"]],
-  ["rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3", ["e7e5", "c7c5", "e7e6", "c7c6"]],
-  ["rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -", ["e7e5", "c7c5", "e7e6", "c7c6"]],
-  ["rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq d3", ["d7d5", "g8f6", "e7e6"]],
-  ["rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq -", ["d7d5", "g8f6", "e7e6"]],
-  ["rnbqkbnr/pppppppp/8/8/2P5/8/PP1PPPPP/RNBQKBNR b KQkq c3", ["e7e5", "g8f6", "c7c5"]],
-  ["rnbqkbnr/pppppppp/8/8/2P5/8/PP1PPPPP/RNBQKBNR b KQkq -", ["e7e5", "g8f6", "c7c5"]],
-  ["rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq -", ["d7d5", "g8f6", "c7c5"]],
-  ["rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6", ["g1f3", "f1c4"]],
-  ["rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq -", ["g1f3", "f1c4"]],
-  ["rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq -", ["b8c6", "g8f6"]],
-  ["r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq -", ["f1b5", "f1c4", "d2d4"]],
-  ["r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq -", ["a7a6", "g8f6"]],
-  ["r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq -", ["f8c5", "g8f6"]],
-  ["rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq c6", ["g1f3", "b1c3"]],
-  ["rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq -", ["g1f3", "b1c3"]],
-  ["rnbqkbnr/pp1ppppp/8/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq -", ["d7d6", "b8c6", "e7e6"]],
-  ["rnbqkbnr/pp2pppp/3p4/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq -", ["d2d4", "f1b5"]],
-  ["rnbqkbnr/pp1ppppp/2p5/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq -", ["d2d4", "b1c3"]],
-  ["rnbqkbnr/pppp1ppp/4p3/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq -", ["d2d4"]],
-  ["rnbqkbnr/pp1ppppp/2p5/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq d3", ["d7d5"]],
-  ["rnbqkbnr/pp1ppppp/2p5/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq -", ["d7d5"]],
-  ["rnbqkbnr/pppp1ppp/4p3/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq d3", ["d7d5"]],
-  ["rnbqkbnr/pppp1ppp/4p3/8/3PP3/8/PPP2PPP/RNBQKBNR b KQkq -", ["d7d5"]],
-  ["rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq d6", ["c2c4", "g1f3"]],
-  ["rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq -", ["c2c4", "g1f3"]],
-  ["rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq c3", ["e7e6", "c7c6"]],
-  ["rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq -", ["e7e6", "c7c6"]],
-  ["rnbqkb1r/pppppppp/5n2/8/3P4/8/PPP1PPPP/RNBQKBNR w KQkq -", ["c2c4", "g1f3"]],
-  ["rnbqkb1r/pppppppp/5n2/8/2PP4/8/PP2PPPP/RNBQKBNR b KQkq c3", ["e7e6", "g7g6"]],
-  ["rnbqkb1r/pppppppp/5n2/8/2PP4/8/PP2PPPP/RNBQKBNR b KQkq -", ["e7e6", "g7g6"]],
-];
-
-function probeOpeningBook(board, legal) {
-  if (board.fullmoveNumber > 6) return 0;
-  const fen = board.getFen(false);
-  for (let i = 0; i < OPENING_BOOK.length; i += 1) {
-    if (fen !== OPENING_BOOK[i][0]) continue;
-    const bookMoves = OPENING_BOOK[i][1];
-    const candidates = [];
-    for (let j = 0; j < bookMoves.length; j += 1) {
-      const m = uciToMove(bookMoves[j]);
-      if (legal.includes(m)) candidates.push(m);
-    }
-    if (candidates.length > 0) {
-      return candidates[Math.floor(Math.random() * candidates.length)];
-    }
-  }
-  return 0;
+function scoreFromTT(score, ply) {
+  if (score > MATE_BOUND) return score - ply;
+  if (score < -MATE_BOUND) return score + ply;
+  return score;
 }
 
 // ---- SEE (Static Exchange Evaluation) ----
@@ -354,9 +275,16 @@ export function seeScore(board, move) {
   return SEE_GAIN[0];
 }
 
-// ---- Move Ordering ----
+// ---- Policy-Prior Move Ordering & History Gravity ----
 
 const MVV_LVA_TYPE = new Int8Array([0, 1, 3, 3, 5, 9, 99]);
+const MAX_HISTORY = 16384;
+
+function updateHistory(table, idx, bonus) {
+  const clamped = Math.max(-MAX_HISTORY, Math.min(MAX_HISTORY, bonus));
+  const cur = table[idx];
+  table[idx] = cur + clamped - Math.trunc((cur * Math.abs(clamped)) / MAX_HISTORY);
+}
 
 function isCaptureBeforeMove(board, move) {
   const toSq = moveTo(move);
@@ -374,8 +302,9 @@ function scoreMove(board, move, info, ply, ttMove, prevMove) {
   const fromSq = moveFrom(move);
   const toSq = moveTo(move);
   const promo = movePromo(move);
+  const piece = board.squares[fromSq];
   const captured = board.squares[toSq];
-  const ptAttacker = pieceType(board.squares[fromSq]);
+  const ptAttacker = pieceType(piece);
   const isEp = captured === EMPTY && board.epSquare >= 0 && toSq === board.epSquare && ptAttacker === WP;
 
   if (captured !== EMPTY || isEp) {
@@ -383,13 +312,13 @@ function scoreMove(board, move, info, ply, ttMove, prevMove) {
     const victimVal = isEp ? 1 : MVV_LVA_TYPE[pieceType(captured)];
     const attackerVal = MVV_LVA_TYPE[ptAttacker];
     if (s >= 0) {
-      return 2000000 + victimVal * 10 - attackerVal;
+      return 2000000 + s * 4 + victimVal * 16 - attackerVal;
     }
     return -100000 + s;
   }
 
   if (promo) {
-    return promo === 5 ? 1500000 : 1400000;
+    return promo === 5 ? 1800000 : 1400000 + promo * 100;
   }
 
   if (ply < MAX_PLY) {
@@ -398,17 +327,18 @@ function scoreMove(board, move, info, ply, ttMove, prevMove) {
     if (info.killers[base + 1] === move) return 1100000;
   }
 
-  const fromTo = (fromSq << 6) | toSq;
   if (prevMove !== 0) {
     const prevKey = (moveFrom(prevMove) << 6) | moveTo(prevMove);
     if (info.countermoves[prevKey] === move) return 1050000;
   }
 
-  return info.history[fromTo];
+  const pieceTo = (piece << 6) | toSq;
+  const fromTo = (fromSq << 6) | toSq;
+  return info.pieceHistory[pieceTo] + info.history[fromTo];
 }
 
 // Per-ply preallocated score buffers so ordering causes zero allocations.
-const PLY_SCORE_BUFS = Array.from({ length: MAX_PLY + 4 }, () => new Int32Array(256));
+const PLY_SCORE_BUFS = Array.from({ length: MAX_PLY + 8 }, () => new Int32Array(256));
 
 function prepareScores(board, moves, info, ply, ttMove, prevMove) {
   const buf = PLY_SCORE_BUFS[ply < PLY_SCORE_BUFS.length ? ply : PLY_SCORE_BUFS.length - 1];
@@ -448,7 +378,9 @@ class SearchInfo {
     this.stopped = false;
     this.killers = new Int32Array(MAX_PLY * 2);
     this.history = new Int32Array(64 * 64);
+    this.pieceHistory = new Int32Array(13 * 64);
     this.countermoves = new Int32Array(64 * 64);
+    this.staticEvals = new Int32Array(MAX_PLY + 4);
 
     // Search path stack for fast O(ply) repetition check
     this.pathHi = new Uint32Array(MAX_PLY + 8);
@@ -464,18 +396,19 @@ class SearchInfo {
       for (let i = 0; i < gamePositions.length; i += 1) {
         try {
           tmp.setFen(gamePositions[i]);
-          computeZobrist(tmp);
+          const hi = tmp.zobristHi;
+          const lo = tmp.zobristLo;
           let found = false;
           for (let j = 0; j < this.gameHi.length; j += 1) {
-            if (this.gameHi[j] === zobristHiOut && this.gameLo[j] === zobristLoOut) {
+            if (this.gameHi[j] === hi && this.gameLo[j] === lo) {
               this.gameCount[j] += 1;
               found = true;
               break;
             }
           }
           if (!found) {
-            this.gameHi.push(zobristHiOut);
-            this.gameLo.push(zobristLoOut);
+            this.gameHi.push(hi);
+            this.gameLo.push(lo);
             this.gameCount.push(1);
           }
         } catch {
@@ -515,51 +448,74 @@ class SearchInfo {
   }
 }
 
-// ---- Quiescence & Alpha-Beta ----
+// ---- Quiescence Search (Capture-Only + In-Check Evasions) ----
 
-function quiesce(board, alpha, beta, info) {
+function quiesce(board, alphaIn, beta, info, ply) {
   info.nodes += 1;
   if ((info.nodes & 2047) === 0 && info.checkTime()) return 0;
 
-  const standPat = (board.turnWhite ? 1 : -1) * evaluate(board);
-  if (standPat >= beta) return beta;
-  let curAlpha = alpha;
-  if (curAlpha < standPat) curAlpha = standPat;
+  if (ply >= MAX_PLY) {
+    return (board.turnWhite ? 1 : -1) * evaluate(board);
+  }
 
-  const moves = legalMoves(board);
-  const tacticalMoves = [];
-  const tacticalScores = [];
+  const inCheck = board.inCheck(board.turnWhite);
+  let alpha = alphaIn;
+  let standPat = -INF;
+
+  if (!inCheck) {
+    standPat = (board.turnWhite ? 1 : -1) * evaluate(board);
+    if (standPat >= beta) return beta;
+    if (standPat > alpha) alpha = standPat;
+  }
+
+  const moves = inCheck ? pseudoLegalMoves(board) : pseudoLegalTacticalMoves(board);
+  const scoredMoves = [];
+  const moveScores = [];
 
   for (let i = 0; i < moves.length; i += 1) {
     const m = moves[i];
-    const isCap = isCaptureBeforeMove(board, m);
-    const isQueenPromo = movePromo(m) === 5;
-    if (!isCap && !isQueenPromo) continue;
-
-    if (!isQueenPromo) {
+    if (!inCheck) {
+      const isQueenPromo = movePromo(m) === 5;
+      if (!isQueenPromo) {
+        const cap = board.squares[moveTo(m)];
+        const capVal = cap !== EMPTY ? SEE_PIECE_VAL[cap] : 100;
+        // Delta pruning
+        if (standPat + capVal + 180 < alpha) continue;
+      }
+      const see = seeScore(board, m);
+      if (see < 0) continue;
+      scoredMoves.push(m);
+      moveScores.push(see + (isQueenPromo ? 900 : 0));
+    } else {
       const cap = board.squares[moveTo(m)];
-      const capVal = cap !== EMPTY ? SEE_PIECE_VAL[cap] : 100;
-      if (standPat + capVal + 200 < curAlpha) continue;
+      const sc = cap !== EMPTY ? 10000 + SEE_PIECE_VAL[cap] : info.history[(moveFrom(m) << 6) | moveTo(m)];
+      scoredMoves.push(m);
+      moveScores.push(sc);
     }
-
-    const see = seeScore(board, m);
-    if (see < 0) continue;
-
-    tacticalMoves.push(m);
-    tacticalScores.push(see + (isQueenPromo ? 900 : 0));
   }
 
-  for (let i = 0; i < tacticalMoves.length; i += 1) {
-    pickNextMove(tacticalMoves, tacticalScores, i);
-    const m = tacticalMoves[i];
+  let legalSearched = 0;
+  for (let i = 0; i < scoredMoves.length; i += 1) {
+    pickNextMove(scoredMoves, moveScores, i);
+    const m = scoredMoves[i];
     board.makeMove(m);
-    const score = -quiesce(board, -beta, -curAlpha, info);
+    if (board.inCheck(!board.turnWhite)) {
+      board.unmakeMove(m);
+      continue;
+    }
+    legalSearched += 1;
+    const score = -quiesce(board, -beta, -alpha, info, ply + 1);
     board.unmakeMove(m);
+
     if (info.stopped) return 0;
     if (score >= beta) return beta;
-    if (score > curAlpha) curAlpha = score;
+    if (score > alpha) alpha = score;
   }
-  return curAlpha;
+
+  if (inCheck && legalSearched === 0) {
+    return -MATE_SCORE + ply;
+  }
+  return alpha;
 }
 
 function hasNonPawnMaterial(board) {
@@ -575,128 +531,208 @@ function hasNonPawnMaterial(board) {
   return false;
 }
 
+// ---- PVS Alpha-Beta ----
+
 function alphaBeta(board, depthIn, alphaIn, beta, info, ply, doNull, prevMove) {
   info.nodes += 1;
   if ((info.nodes & 2047) === 0 && info.checkTime()) return 0;
+
+  const isPv = beta - alphaIn > 1;
+  const keyHi = board.zobristHi;
+  const keyLo = board.zobristLo;
+
+  if (ply > 0) {
+    if (board.halfmoveClock >= 100 || info.isRepetition(keyHi, keyLo) || isInsufficientMaterial(board)) {
+      return 0;
+    }
+  }
 
   if (ply >= MAX_PLY) {
     return (board.turnWhite ? 1 : -1) * evaluate(board);
   }
 
-  computeZobrist(board);
-  const keyHi = zobristHiOut;
-  const keyLo = zobristLoOut;
-
-  if (ply > 0 && info.isRepetition(keyHi, keyLo)) {
-    return 0;
-  }
-
   let depth = depthIn;
   let alpha = alphaIn;
+
+  // Mate distance pruning
+  if (ply > 0) {
+    const mateAlpha = -MATE_SCORE + ply;
+    const mateBeta = MATE_SCORE - ply - 1;
+    if (alpha < mateAlpha) alpha = mateAlpha;
+    if (beta > mateBeta && mateAlpha >= mateBeta) return mateAlpha;
+  }
+
+  // Transposition Table probe
   let ttMove = 0;
+  let ttHit = false;
   const ttIdx = keyLo & TT_MASK;
   if (TT_KEY_HI[ttIdx] === keyHi && TT_KEY_LO[ttIdx] === keyLo) {
+    ttHit = true;
     ttMove = TT_MOVE[ttIdx];
-    if (TT_DEPTH[ttIdx] >= depth) {
+    if (!isPv && TT_DEPTH[ttIdx] >= depth) {
       const flag = TT_FLAG[ttIdx];
-      const ttVal = TT_SCORE[ttIdx];
+      const ttVal = scoreFromTT(TT_SCORE[ttIdx], ply);
       if (flag === TT_EXACT) return ttVal;
       if (flag === TT_BETA && ttVal >= beta) return beta;
       if (flag === TT_ALPHA && ttVal <= alpha) return alpha;
     }
   }
 
-  if (depth <= 0) {
-    return quiesce(board, alpha, beta, info);
+  const inCheck = board.inCheck(board.turnWhite);
+  if (inCheck && ply < 56) {
+    depth += 1;
   }
 
-  const inCheck = board.inCheck(board.turnWhite);
-  if (inCheck && ply < 50) depth += 1;
+  if (depth <= 0) {
+    return quiesce(board, alpha, beta, info, ply);
+  }
+
+  // Internal Iterative Reduction (IIR) when no TT move exists at deep nodes
+  if (!ttHit && depth >= 4 && !inCheck) {
+    depth -= 1;
+  }
 
   const staticEval = inCheck ? -INF : (board.turnWhite ? 1 : -1) * evaluate(board);
+  info.staticEvals[ply] = staticEval;
+  const improving = !inCheck && ply >= 2 && staticEval > info.staticEvals[ply - 2];
 
-  // Reverse futility pruning
-  if (doNull && !inCheck && depth <= 3 && Math.abs(beta) < MATE_SCORE - 100) {
-    if (staticEval - 120 * depth >= beta) {
-      return staticEval - 120 * depth;
+  if (!isPv && !inCheck) {
+    // Reverse Futility Pruning (Static Null Move Pruning)
+    if (doNull && depth <= 4 && Math.abs(beta) < MATE_BOUND) {
+      const rfpMargin = (improving ? 85 : 115) * depth;
+      if (staticEval - rfpMargin >= beta) {
+        return staticEval - rfpMargin;
+      }
+    }
+
+    // Razoring at shallow depths
+    if (depth <= 2 && Math.abs(alpha) < MATE_BOUND) {
+      const razorMargin = depth === 1 ? 260 : 480;
+      if (staticEval + razorMargin <= alpha) {
+        const qScore = quiesce(board, alpha, beta, info, ply);
+        if (qScore <= alpha) return qScore;
+      }
+    }
+
+    // Adaptive Null-Move Pruning
+    if (doNull && depth >= 3 && staticEval >= beta && hasNonPawnMaterial(board)) {
+      const nullR = 2 + Math.floor(depth / 4) + (staticEval - beta > 200 ? 1 : 0);
+      board.makeNullMove();
+      const score = -alphaBeta(
+        board,
+        Math.max(0, depth - 1 - nullR),
+        -beta,
+        -beta + 1,
+        info,
+        ply + 1,
+        false,
+        0
+      );
+      board.unmakeNullMove();
+      if (info.stopped) return 0;
+      if (score >= beta) {
+        return score > MATE_BOUND ? beta : score;
+      }
     }
   }
 
-  // Adaptive null-move pruning
-  const nullR = depth >= 6 ? 3 : 2;
-  if (doNull && depth >= nullR + 1 && !inCheck && hasNonPawnMaterial(board)) {
-    board.turnWhite = !board.turnWhite;
-    const oldEp = board.epSquare;
-    board.epSquare = -1;
-    const score = -alphaBeta(
-      board,
-      depth - 1 - nullR,
-      -beta,
-      -beta + 1,
-      info,
-      ply + 1,
-      false,
-      0
-    );
-    board.turnWhite = !board.turnWhite;
-    board.epSquare = oldEp;
-    if (info.stopped) return 0;
-    if (score >= beta) return beta;
-  }
-
-  const moves = legalMoves(board);
-  if (moves.length === 0) {
-    if (inCheck) return -MATE_SCORE + ply;
-    return 0;
-  }
-
+  const moves = pseudoLegalMoves(board);
   const scores = prepareScores(board, moves, info, ply, ttMove, prevMove);
 
   let bestScore = -INF;
   let bestMove = 0;
   const originalAlpha = alpha;
-  let movesSearched = 0;
+  let legalMovesSearched = 0;
+
   const futilityPrunable =
-    !inCheck && depth <= 2 && alpha > -MATE_SCORE + 100 && staticEval + 150 * depth <= alpha;
+    !isPv &&
+    !inCheck &&
+    depth <= 3 &&
+    alpha > -MATE_BOUND &&
+    staticEval + (improving ? 120 : 90) * depth + 80 <= alpha;
+
+  const lmpLimit = !isPv && !inCheck && depth <= 3 ? LMP_LIMITS[depth] + (improving ? 4 : 0) : 999;
 
   const quietTried = [];
+  const quietPieces = [];
   info.pushPath(keyHi, keyLo);
 
   for (let i = 0; i < moves.length; i += 1) {
     pickNextMove(moves, scores, i);
     const m = moves[i];
+    const fromSq = moveFrom(m);
+    const toSq = moveTo(m);
+    const movingPiece = board.squares[fromSq];
     const isCap = isCaptureBeforeMove(board, m);
-    const isQuiet = !isCap && movePromo(m) === 0;
+    const promo = movePromo(m);
+    const isQuiet = !isCap && promo === 0;
+
+    // Shallow SEE pruning on bad captures (before makeMove)
+    if (!isPv && !inCheck && legalMovesSearched > 0 && depth <= 3 && isCap && scores[i] < -50000) {
+      if (seeScore(board, m) < -65 * depth) {
+        continue;
+      }
+    }
+
+    // Late Move Pruning (LMP) on quiet moves at low depth
+    if (isQuiet && legalMovesSearched >= lmpLimit && scores[i] < 1000000) {
+      continue;
+    }
 
     board.makeMove(m);
-    const givesCheck = board.inCheck(board.turnWhite);
-
-    if (futilityPrunable && movesSearched > 0 && isQuiet && !givesCheck) {
+    if (board.inCheck(!board.turnWhite)) {
       board.unmakeMove(m);
       continue;
     }
 
+    const givesCheck = board.inCheck(board.turnWhite);
+
+    // Futility pruning on quiet non-checking moves
+    if (futilityPrunable && legalMovesSearched > 0 && isQuiet && !givesCheck) {
+      board.unmakeMove(m);
+      continue;
+    }
+
+    // Passed-pawn push to 7th rank extension
+    const toRank = toSq >> 3;
+    const isSeventhPush =
+      (movingPiece === WP && toRank === 6) || (movingPiece === BP && toRank === 1);
+    const extension = isSeventhPush && ply < 50 ? 1 : 0;
+    const nextDepth = depth - 1 + extension;
+
     let score;
-    if (
-      movesSearched >= LMR_FULL_DEPTH_MOVES &&
-      depth >= LMR_REDUCTION_LIMIT &&
-      !inCheck &&
-      !givesCheck &&
-      isQuiet
-    ) {
-      const reduction = depth >= 6 && movesSearched >= 8 ? 2 : 1;
-      const newDepth = Math.max(1, depth - 1 - reduction);
-      score = -alphaBeta(board, newDepth, -alpha - 1, -alpha, info, ply + 1, true, m);
-      if (score > alpha) {
-        score = -alphaBeta(board, depth - 1, -beta, -alpha, info, ply + 1, true, m);
-      }
-    } else if (movesSearched > 0) {
-      score = -alphaBeta(board, depth - 1, -alpha - 1, -alpha, info, ply + 1, true, m);
-      if (alpha < score && score < beta) {
-        score = -alphaBeta(board, depth - 1, -beta, -alpha, info, ply + 1, true, m);
-      }
+    if (legalMovesSearched === 0) {
+      score = -alphaBeta(board, nextDepth, -beta, -alpha, info, ply + 1, true, m);
     } else {
-      score = -alphaBeta(board, depth - 1, -beta, -alpha, info, ply + 1, true, m);
+      // Logarithmic Late Move Reductions (LMR)
+      let reduction = 0;
+      if (
+        depth >= 3 &&
+        legalMovesSearched >= (isPv ? 4 : 2) &&
+        isQuiet &&
+        !inCheck &&
+        !givesCheck &&
+        !isSeventhPush
+      ) {
+        const dIdx = depth < 64 ? depth : 63;
+        const mIdx = legalMovesSearched < 64 ? legalMovesSearched : 63;
+        reduction = LMR_TABLE[dIdx][mIdx];
+        if (isPv) reduction -= 1;
+        if (!improving) reduction += 1;
+        // Reduce less for high-history moves, more for bad-history moves
+        const histVal = info.pieceHistory[(movingPiece << 6) | toSq];
+        if (histVal > 4000) reduction -= 1;
+        else if (histVal < -4000) reduction += 1;
+        reduction = Math.max(0, Math.min(nextDepth - 1, reduction));
+      }
+
+      score = -alphaBeta(board, nextDepth - reduction, -alpha - 1, -alpha, info, ply + 1, true, m);
+      if (reduction > 0 && score > alpha) {
+        score = -alphaBeta(board, nextDepth, -alpha - 1, -alpha, info, ply + 1, true, m);
+      }
+      if (score > alpha && score < beta) {
+        score = -alphaBeta(board, nextDepth, -beta, -alpha, info, ply + 1, true, m);
+      }
     }
 
     board.unmakeMove(m);
@@ -706,17 +742,13 @@ function alphaBeta(board, depthIn, alphaIn, beta, info, ply, doNull, prevMove) {
       return 0;
     }
 
-    movesSearched += 1;
+    legalMovesSearched += 1;
 
     if (score > bestScore) {
       bestScore = score;
       bestMove = m;
       if (score > alpha) {
         alpha = score;
-        if (isQuiet) {
-          const fromTo = (moveFrom(m) << 6) | moveTo(m);
-          info.history[fromTo] = Math.min(8000, info.history[fromTo] + depth * depth);
-        }
       }
     }
 
@@ -733,10 +765,14 @@ function alphaBeta(board, depthIn, alphaIn, beta, info, ply, doNull, prevMove) {
           const prevKey = (moveFrom(prevMove) << 6) | moveTo(prevMove);
           info.countermoves[prevKey] = m;
         }
+        const bonus = depth * depth * 12;
+        updateHistory(info.history, (fromSq << 6) | toSq, bonus);
+        updateHistory(info.pieceHistory, (movingPiece << 6) | toSq, bonus);
         for (let q = 0; q < quietTried.length; q += 1) {
           const qm = quietTried[q];
-          const fromTo = (moveFrom(qm) << 6) | moveTo(qm);
-          info.history[fromTo] = Math.max(-8000, info.history[fromTo] - depth * depth);
+          const qp = quietPieces[q];
+          updateHistory(info.history, (moveFrom(qm) << 6) | moveTo(qm), -bonus);
+          updateHistory(info.pieceHistory, (qp << 6) | moveTo(qm), -bonus);
         }
       }
       break;
@@ -744,20 +780,27 @@ function alphaBeta(board, depthIn, alphaIn, beta, info, ply, doNull, prevMove) {
 
     if (isQuiet) {
       quietTried.push(m);
+      quietPieces.push(movingPiece);
     }
   }
 
   info.popPath();
 
+  if (legalMovesSearched === 0) {
+    return inCheck ? -MATE_SCORE + ply : 0;
+  }
+
   if (!info.stopped) {
     const matchesExisting = TT_KEY_HI[ttIdx] === keyHi && TT_KEY_LO[ttIdx] === keyLo;
-    if (!matchesExisting || depth >= TT_DEPTH[ttIdx]) {
+    const isStale = TT_AGE[ttIdx] !== ttGeneration;
+    if (!matchesExisting || isStale || depth >= TT_DEPTH[ttIdx] - 1) {
       TT_KEY_HI[ttIdx] = keyHi;
       TT_KEY_LO[ttIdx] = keyLo;
       TT_DEPTH[ttIdx] = depth;
-      TT_SCORE[ttIdx] = bestScore;
+      TT_SCORE[ttIdx] = scoreToTT(bestScore, ply);
       TT_FLAG[ttIdx] =
         bestScore <= originalAlpha ? TT_ALPHA : bestScore >= beta ? TT_BETA : TT_EXACT;
+      TT_AGE[ttIdx] = ttGeneration;
       TT_MOVE[ttIdx] = bestMove;
     }
   }
@@ -765,46 +808,123 @@ function alphaBeta(board, depthIn, alphaIn, beta, info, ply, doNull, prevMove) {
   return bestScore;
 }
 
-export function search(board, depth = 8, timeLimitSeconds = null, gamePositions = null) {
+// ---- Principal Variation Extraction from TT ----
+
+function extractPv(board, firstMove, maxLen = 10) {
+  const pv = [];
+  if (!firstMove) return pv;
+  const copy = board.copy();
+  const seen = new Set();
+  let curMove = firstMove;
+
+  for (let i = 0; i < maxLen && curMove !== 0; i += 1) {
+    const legal = legalMoves(copy);
+    if (!legal.includes(curMove)) break;
+    pv.push(moveToUci(curMove));
+    copy.makeMove(curMove);
+    const key = `${copy.zobristHi}:${copy.zobristLo}`;
+    if (seen.has(key)) break;
+    seen.add(key);
+
+    const ttIdx = copy.zobristLo & TT_MASK;
+    if (TT_KEY_HI[ttIdx] === copy.zobristHi && TT_KEY_LO[ttIdx] === copy.zobristLo) {
+      curMove = TT_MOVE[ttIdx];
+    } else {
+      break;
+    }
+  }
+  return pv;
+}
+
+// ---- Root Iterative Deepening with Aspiration Windows & Root PVS ----
+
+export function search(board, depth = 10, timeLimitSeconds = null, gamePositions = null) {
   const moves = legalMoves(board);
   if (moves.length === 0) {
     if (board.inCheck(board.turnWhite)) {
       const mateEval = board.turnWhite ? -MATE_SCORE : MATE_SCORE;
-      return { bestMoveUci: null, score: mateEval, depth: 0, nodes: 0, fromBook: false };
+      return {
+        bestMoveUci: null,
+        score: mateEval,
+        winProb: evalToWinProb(mateEval),
+        depth: 0,
+        nodes: 0,
+        fromBook: false,
+        pv: [],
+      };
     }
-    return { bestMoveUci: null, score: 0, depth: 0, nodes: 0, fromBook: false };
+    return {
+      bestMoveUci: null,
+      score: 0,
+      winProb: 0,
+      depth: 0,
+      nodes: 0,
+      fromBook: false,
+      pv: [],
+    };
+  }
+
+  // Only one legal move — play instantly after quick eval
+  if (moves.length === 1) {
+    const score = evaluate(board);
+    const uci = moveToUci(moves[0]);
+    return {
+      bestMoveUci: uci,
+      score,
+      winProb: evalToWinProb(score),
+      depth: 1,
+      nodes: 1,
+      fromBook: false,
+      pv: [uci],
+    };
   }
 
   const bookMove = probeOpeningBook(board, moves);
   if (bookMove !== 0) {
+    const score = evaluate(board);
+    const uci = moveToUci(bookMove);
     return {
-      bestMoveUci: moveToUci(bookMove),
-      score: evaluate(board),
+      bestMoveUci: uci,
+      score,
+      winProb: evalToWinProb(score),
       depth: 0,
       nodes: 1,
       fromBook: true,
+      pv: [uci],
     };
   }
 
+  ttGeneration = (ttGeneration + 1) & 255;
   const info = new SearchInfo(timeLimitSeconds, gamePositions);
 
   let bestMove = moves[0];
   let bestScore = 0;
   let completedDepth = 0;
-  computeZobrist(board);
-  const rootKeyHi = zobristHiOut;
-  const rootKeyLo = zobristLoOut;
+  const rootKeyHi = board.zobristHi;
+  const rootKeyLo = board.zobristLo;
+
+  // Check TT for an initial best-move hint from previous search
+  const rootTtIdx = rootKeyLo & TT_MASK;
+  if (
+    TT_KEY_HI[rootTtIdx] === rootKeyHi &&
+    TT_KEY_LO[rootTtIdx] === rootKeyLo &&
+    moves.includes(TT_MOVE[rootTtIdx])
+  ) {
+    bestMove = TT_MOVE[rootTtIdx];
+  }
 
   for (let d = 1; d <= depth; d += 1) {
     if (info.checkTime()) break;
 
-    let delta = 35;
-    let alpha = d >= 4 ? bestScore - delta : -INF;
-    let beta = d >= 4 ? bestScore + delta : INF;
+    let delta = 28;
+    let alpha = d >= 4 && Math.abs(bestScore) < MATE_BOUND ? bestScore - delta : -INF;
+    let beta = d >= 4 && Math.abs(bestScore) < MATE_BOUND ? bestScore + delta : INF;
 
-    const rootMoves = [bestMove];
-    for (let i = 0; i < moves.length; i += 1) {
-      if (moves[i] !== bestMove) rootMoves.push(moves[i]);
+    // Order root moves with current PV bestMove first, followed by policy-prior scores
+    const rootScores = prepareScores(board, moves, info, 0, bestMove, 0);
+    const rootMoves = moves.slice();
+    for (let i = 0; i < rootMoves.length; i += 1) {
+      pickNextMove(rootMoves, rootScores, i);
     }
 
     while (true) {
@@ -816,7 +936,16 @@ export function search(board, depth = 8, timeLimitSeconds = null, gamePositions 
       for (let i = 0; i < rootMoves.length; i += 1) {
         const m = rootMoves[i];
         board.makeMove(m);
-        const score = -alphaBeta(board, d - 1, -beta, -curAlpha, info, 1, true, m);
+        let score;
+        if (i === 0) {
+          score = -alphaBeta(board, d - 1, -beta, -curAlpha, info, 1, true, m);
+        } else {
+          // Root PVS: zero-window scout search, full re-search only on fail-high
+          score = -alphaBeta(board, d - 1, -curAlpha - 1, -curAlpha, info, 1, true, m);
+          if (!info.stopped && score > curAlpha && score < beta) {
+            score = -alphaBeta(board, d - 1, -beta, -curAlpha, info, 1, true, m);
+          }
+        }
         board.unmakeMove(m);
 
         if (info.stopped) break;
@@ -825,19 +954,24 @@ export function search(board, depth = 8, timeLimitSeconds = null, gamePositions 
           currentScore = score;
           currentBest = m;
         }
-        if (currentScore > curAlpha) curAlpha = currentScore;
+        if (currentScore > curAlpha) {
+          curAlpha = currentScore;
+        }
+        if (curAlpha >= beta) {
+          break;
+        }
       }
       info.popPath();
 
       if (info.stopped) break;
 
       if (currentScore <= alpha && alpha > -INF) {
-        alpha = delta > 500 ? -INF : alpha - delta;
+        alpha = delta > 600 ? -INF : Math.max(-INF, alpha - delta);
         delta *= 2;
         continue;
       }
       if (currentScore >= beta && beta < INF) {
-        beta = delta > 500 ? INF : beta + delta;
+        beta = delta > 600 ? INF : Math.min(INF, beta + delta);
         delta *= 2;
         continue;
       }
@@ -846,19 +980,32 @@ export function search(board, depth = 8, timeLimitSeconds = null, gamePositions 
         bestMove = currentBest;
         bestScore = currentScore;
         completedDepth = d;
+        // Store root result in TT so PV extraction and next turn reuse it
+        TT_KEY_HI[rootTtIdx] = rootKeyHi;
+        TT_KEY_LO[rootTtIdx] = rootKeyLo;
+        TT_DEPTH[rootTtIdx] = d;
+        TT_SCORE[rootTtIdx] = scoreToTT(bestScore, 0);
+        TT_FLAG[rootTtIdx] = TT_EXACT;
+        TT_AGE[rootTtIdx] = ttGeneration;
+        TT_MOVE[rootTtIdx] = bestMove;
       }
       break;
     }
 
     if (info.stopped) break;
+    // Stop early if forced mate is already found
+    if (Math.abs(bestScore) > MATE_BOUND && d >= 4) break;
   }
 
   const scoreForWhite = board.turnWhite ? bestScore : -bestScore;
+  const pv = extractPv(board, bestMove, 8);
   return {
     bestMoveUci: bestMove !== 0 ? moveToUci(bestMove) : null,
     score: scoreForWhite,
+    winProb: evalToWinProb(scoreForWhite),
     depth: completedDepth,
     nodes: info.nodes,
     fromBook: false,
+    pv,
   };
 }

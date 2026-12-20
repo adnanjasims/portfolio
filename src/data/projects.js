@@ -16,6 +16,26 @@ export const PROJECTS = [
     githubUrl: "https://github.com/adnanjasims/ClearCursor",
   },
   {
+    id: "chess-engine",
+    featured: true,
+    label: "CHESS ENGINE",
+    sublabel: "PVS + PESTO + ENDGAME · LIVE WORKER",
+    featuredSummary:
+      "Browser Web Worker engine with PVS search, PeSTO tapered eval, exact endgames & GM book.",
+    title: "Chess Engine, local Web Worker & UCI engine",
+    description:
+      "Playable chess engine running natively off the main thread in a dedicated Web Worker (ported from my C++/Python UCI engine and upgraded with modern search, tapered evaluation, and endgame knowledge).",
+    howItWorks: [
+      "Search: Iterative deepening Principal Variation Search (PVS) with aspiration windows, lazy legality checks, logarithmic Late Move Reductions (LMR), adaptive Null-Move Pruning, IIR, razoring, reverse futility, LMP, SEE capture pruning, check & 7th-rank passed-pawn extensions, and capture-only quiescence with in-check evasions.",
+      "Hashing & Memory: Incremental 64-bit Zobrist hashing updated in O(1) on make/unmake, backed by a 1M-entry zero-GC typed-array Transposition Table with ply-normalized mate scores and PV extraction.",
+      "Policy-Prior Ordering & Value Scaling: AlphaZero-inspired move-ordering prior combining TT move, SEE-scored captures, promotions, killers, countermoves, and piece-to history gravity, paired with WDL expected-outcome scaling (v = tanh(cp / 410)).",
+      "Evaluation: Texel-tuned PeSTO midgame/endgame piece-square tables and tapered material values, nonlinear king-safety attack units, passed-pawn king proximity, knight outposts, mobility, and rook-behind-passer scoring.",
+      "Opening Book & Endgame Knowledge: Transposition-safe Zobrist GM opening book (Ruy Lopez, Sicilian, French, Caro-Kann, QGD, Nimzo/King's Indian, Grunfeld, English, Reti) plus exact endgame recognizers (KBN vs K bishop-corner mate, KP vs K rule of the square & opposition, opposite-colored bishop draw scaling, and 50-move clock decay).",
+    ],
+    stack: "JavaScript (Web Worker), Python, C++, React, UCI",
+    liveSectionId: "chess",
+  },
+  {
     id: "legacy-lift",
     label: "LEGACY LIFT",
     sublabel: "CODE MIGRATION",
@@ -77,15 +97,6 @@ export const PROJECTS = [
     liveUrl: SMART_SUPPLY_URL.startsWith("http") ? SMART_SUPPLY_URL : "",
   },
   {
-    id: "chess-engine",
-    label: "CHESS ENGINE",
-    sublabel: "UCI ENGINE + WEB",
-    title: "Chess Engine, UCI engine and web",
-    description:
-      "UCI chess engine with legal move generation, alpha-beta search, and a browser client for strength-limited play.",
-    stack: "Python, FastAPI, React, UCI",
-  },
-  {
     id: "event-lottery",
     label: "EVENT LOTTERY",
     sublabel: "ANDROID APP",
@@ -109,8 +120,8 @@ export const PROJECTS = [
 
 export const TOP_RUNS = [
   { rank: 1, id: "clear-cursor", label: "CLEARCURSOR" },
-  { rank: 2, id: "legacy-lift", label: "LEGACY LIFT" },
-  { rank: 3, id: "doc-intel", label: "DOC INTEL" },
-  { rank: 4, id: "rail-interlock", label: "RAIL INTERLOCK" },
-  { rank: 5, id: "warehouse-robot", label: "WAREHOUSE" },
+  { rank: 2, id: "chess-engine", label: "CHESS ENGINE" },
+  { rank: 3, id: "legacy-lift", label: "LEGACY LIFT" },
+  { rank: 4, id: "doc-intel", label: "DOC INTEL" },
+  { rank: 5, id: "rail-interlock", label: "RAIL INTERLOCK" },
 ];
