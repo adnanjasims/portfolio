@@ -38,8 +38,8 @@ const NAV_ITEMS = [
   { id: "intro", label: "INTRO" },
   { id: "skills", label: "SKILLS" },
   { id: "education", label: "EDUCATION" },
-  { id: "os", label: "TINY OS" },
   { id: "experience", label: "EXPERIENCE" },
+  { id: "os", label: "TINY OS" },
   { id: "projects", label: "PROJECTS" },
   { id: "chess", label: "CHESS" },
 ];

@@ -1,8 +1,8 @@
 /**
  * Top marquee strip, social links, SFX toggle, and frame around main content.
  */
-import { GITHUB_URL, LINKEDIN_URL } from "../social";
-import { GitHubPixelLogo, LinkedInPixelLogo } from "./SocialPixelIcons";
+import { CONTACT_EMAIL, CONTACT_MAILTO, GITHUB_URL, LINKEDIN_URL } from "../social";
+import { GitHubPixelLogo, LinkedInPixelLogo, MailPixelLogo } from "./SocialPixelIcons";
 
 const PIXEL_FONT = { fontFamily: '"Press Start 2P", cursive' };
 
@@ -72,21 +72,23 @@ export default function ArcadePageFrame({
             href={GITHUB_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-[8px] uppercase tracking-widest text-amber-400/90 hover:text-amber-200 sm:text-[9px]"
+            aria-label="GitHub"
+            className="inline-flex items-center gap-1.5 text-[8px] uppercase tracking-widest text-amber-400/90 hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 sm:text-[9px]"
             style={PIXEL_FONT}
           >
-            <GitHubPixelLogo className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
-            <span>GitHub</span>
+            <GitHubPixelLogo className="h-4 w-4 shrink-0" />
+            <span className="hidden sm:inline">GitHub</span>
           </a>
           <a
             href={LINKEDIN_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-[8px] uppercase tracking-widest text-amber-400/90 hover:text-amber-200 sm:text-[9px]"
+            aria-label="LinkedIn"
+            className="inline-flex items-center gap-1.5 text-[8px] uppercase tracking-widest text-amber-400/90 hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 sm:text-[9px]"
             style={PIXEL_FONT}
           >
-            <LinkedInPixelLogo className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
-            <span>LinkedIn</span>
+            <LinkedInPixelLogo className="h-4 w-4 shrink-0" />
+            <span className="hidden sm:inline">LinkedIn</span>
           </a>
         </div>
 
@@ -107,6 +109,15 @@ export default function ArcadePageFrame({
         </button>
 
         <div className="relative z-10 flex items-center gap-2 justify-self-end">
+          <a
+            href={CONTACT_MAILTO}
+            title={`Email ${CONTACT_EMAIL}`}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border-2 border-amber-300 bg-amber-400 px-2.5 py-1.5 text-[8px] uppercase tracking-wider text-black transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-black sm:px-3 sm:py-2 sm:text-[9px]"
+            style={PIXEL_FONT}
+          >
+            <MailPixelLogo className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+            <span>Contact Me</span>
+          </a>
           {overclockUnlocked && (
             <button
               type="button"

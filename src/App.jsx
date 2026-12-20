@@ -192,7 +192,7 @@ function App() {
   const activeProjectData = PROJECTS.find((p) => p.id === activeProject) || null;
 
   return (
-    <div className="min-h-screen w-full bg-[#060608] text-white">
+    <div className="min-h-screen w-full bg-black text-white">
       {booting && (
         <ArcadeBootScreen
           key={bootRunId}
@@ -202,7 +202,7 @@ function App() {
       )}
 
       <div className={stageClass}>
-        <ArcadeBackdrop overclock={overclock} />
+        <ArcadeBackdrop />
 
         <ArcadeSidePanels
           selectedProjectId={selectedProjectId}
@@ -223,6 +223,10 @@ function App() {
           </div>
 
           <div className={enter("arcade-enter-delay-2")}>
+            <ArcadeExperience />
+          </div>
+
+          <div className={enter("arcade-enter-delay-3")}>
             <PortfolioOsSection
               focusRequestId={focusOsRequestId}
               onOpenProject={setActiveProject}
@@ -232,10 +236,6 @@ function App() {
               overclock={overclock}
               credits={credits}
             />
-          </div>
-
-          <div className={enter("arcade-enter-delay-3")}>
-            <ArcadeExperience />
           </div>
 
           <section
@@ -388,10 +388,15 @@ function App() {
           >
             <h2
               id="project-modal-title"
-              className="mb-4 border-b border-white/30 pb-3 text-[14px] leading-relaxed text-amber-400 sm:text-[15px]"
+              className="mb-4 flex flex-wrap items-center gap-2.5 border-b border-white/30 pb-3 text-[14px] leading-relaxed text-amber-400 sm:text-[15px]"
               style={PIXEL_FONT}
             >
-              {activeProjectData.title}
+              <span>{activeProjectData.title}</span>
+              {activeProjectData.featured && (
+                <span className="rounded-sm bg-amber-400 px-2 py-0.5 text-[8px] uppercase tracking-wider text-black">
+                  FEATURED
+                </span>
+              )}
             </h2>
 
             <div className="arcade-body mb-5 space-y-3 text-[15px] leading-relaxed text-white/90">

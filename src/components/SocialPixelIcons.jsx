@@ -53,3 +53,30 @@ export function LinkedInPixelLogo({ className = "h-4 w-4" }) {
     </svg>
   );
 }
+
+export function MailPixelLogo({ className = "h-4 w-4" }) {
+  return (
+    <svg
+      viewBox="0 0 12 12"
+      className={className}
+      shapeRendering="crispEdges"
+      fill="currentColor"
+      aria-hidden="true"
+      style={{ imageRendering: "pixelated" }}
+    >
+      {/* Envelope outer frame */}
+      <rect x="1" y="2" width="10" height="1" />
+      <rect x="1" y="9" width="10" height="1" />
+      <rect x="1" y="3" width="1" height="6" />
+      <rect x="10" y="3" width="1" height="6" />
+      {/* V-flap */}
+      <rect x="2" y="3" width="1" height="1" />
+      <rect x="9" y="3" width="1" height="1" />
+      <rect x="3" y="4" width="1" height="1" />
+      <rect x="8" y="4" width="1" height="1" />
+      <rect x="4" y="5" width="1" height="1" />
+      <rect x="7" y="5" width="1" height="1" />
+      <rect x="5" y="6" width="2" height="1" />
+    </svg>
+  );
+}

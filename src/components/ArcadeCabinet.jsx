@@ -104,7 +104,7 @@ export default function ArcadeCabinet({
             : "";
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center bg-[#0c0c0f] px-3 py-4 sm:px-5">
+    <div className="flex h-full w-full flex-col items-center justify-center bg-transparent px-3 py-4 sm:px-5">
       <div className="flex w-full max-w-[64rem] flex-col overflow-hidden rounded-xl border-[8px] border-[#1c1c22] bg-[#12121a] shadow-[0_40px_80px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.04)]">
         {/* Top marquee strip */}
         <div className="flex items-center justify-between border-b-4 border-[#2a2a32] bg-[#18181f] px-4 py-2">

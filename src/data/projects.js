@@ -4,8 +4,11 @@ const SMART_SUPPLY_URL = import.meta.env.VITE_SMART_SUPPLY_URL || "";
 export const PROJECTS = [
   {
     id: "clear-cursor",
+    featured: true,
     label: "CLEARCURSOR",
     sublabel: "NATHACKS 2026 · ACCESSIBILITY",
+    featuredSummary:
+      "Parkinson's tremor smoothing, target enlargement, and clinical PDF motor reports.",
     title: "ClearCursor, tremor stabilization & clinical PDF",
     description:
       "natHacks 2026 team lead for a system-wide accessibility application that helps Parkinson's patients by smoothing mouse tremors and enlarging clickable UI target boundaries. Post-event, cleaned up the UI and data export pipeline, improved tremor smoothing, and added clinical PDF reports so physicians have objective motor data that can be used to adjust dosages.",
