@@ -158,8 +158,106 @@ function NeuralNetworkPixelLogo({ className = "h-8 w-8" }) {
   );
 }
 
+function MetalPbrPixelLogo({ className = "h-8 w-8" }) {
+  return (
+    <svg viewBox="0 0 16 16" className={className} fill="currentColor" style={{ imageRendering: "pixelated" }}>
+      {/* Shaded 3D sphere */}
+      <rect x="5" y="2" width="6" height="1" />
+      <rect x="3" y="3" width="10" height="2" />
+      <rect x="2" y="5" width="12" height="6" />
+      <rect x="3" y="11" width="10" height="2" opacity="0.65" />
+      <rect x="5" y="13" width="6" height="1" opacity="0.45" />
+      {/* Specular highlight */}
+      <rect x="5" y="4" width="2" height="2" fill="black" opacity="0.55" />
+      <rect x="4" y="6" width="1" height="1" fill="black" opacity="0.35" />
+    </svg>
+  );
+}
+
+function GameEnginePixelLogo({ className = "h-8 w-8" }) {
+  return (
+    <svg viewBox="0 0 16 16" className={className} fill="currentColor" style={{ imageRendering: "pixelated" }}>
+      {/* Gear / engine core */}
+      <rect x="6" y="1" width="4" height="2" />
+      <rect x="6" y="13" width="4" height="2" />
+      <rect x="1" y="6" width="2" height="4" />
+      <rect x="13" y="6" width="2" height="4" />
+      <rect x="3" y="3" width="10" height="10" />
+      <rect x="6" y="6" width="4" height="4" fill="black" opacity="0.7" />
+    </svg>
+  );
+}
+
+function PeerSwarmPixelLogo({ className = "h-8 w-8" }) {
+  return (
+    <svg viewBox="0 0 16 16" className={className} fill="currentColor" style={{ imageRendering: "pixelated" }}>
+      {/* Distributed mesh nodes */}
+      <rect x="2" y="2" width="3" height="3" />
+      <rect x="11" y="2" width="3" height="3" />
+      <rect x="6" y="6" width="4" height="4" />
+      <rect x="2" y="11" width="3" height="3" />
+      <rect x="11" y="11" width="3" height="3" />
+      <rect x="5" y="4" width="2" height="2" opacity="0.45" />
+      <rect x="9" y="4" width="2" height="2" opacity="0.45" />
+      <rect x="5" y="10" width="2" height="2" opacity="0.45" />
+      <rect x="9" y="10" width="2" height="2" opacity="0.45" />
+    </svg>
+  );
+}
+
+function AlbertaGridPixelLogo({ className = "h-8 w-8" }) {
+  return (
+    <svg viewBox="0 0 16 16" className={className} fill="currentColor" style={{ imageRendering: "pixelated" }}>
+      {/* Lightning bolt */}
+      <rect x="8" y="1" width="3" height="2" />
+      <rect x="6" y="3" width="3" height="2" />
+      <rect x="4" y="5" width="7" height="2" />
+      <rect x="6" y="7" width="5" height="2" />
+      <rect x="6" y="9" width="3" height="2" />
+      <rect x="5" y="11" width="3" height="2" />
+      <rect x="4" y="13" width="2" height="2" />
+    </svg>
+  );
+}
+
+function RevproxyPixelLogo({ className = "h-8 w-8" }) {
+  return (
+    <svg viewBox="0 0 16 16" className={className} fill="currentColor" style={{ imageRendering: "pixelated" }}>
+      {/* Incoming arrow splitting into two backend pools */}
+      <rect x="1" y="7" width="5" height="2" />
+      <rect x="6" y="5" width="2" height="6" />
+      <rect x="8" y="3" width="4" height="2" opacity="0.85" />
+      <rect x="12" y="2" width="3" height="4" />
+      <rect x="8" y="11" width="4" height="2" opacity="0.85" />
+      <rect x="12" y="10" width="3" height="4" />
+    </svg>
+  );
+}
+
+function TransitFusionPixelLogo({ className = "h-8 w-8" }) {
+  return (
+    <svg viewBox="0 0 16 16" className={className} fill="currentColor" style={{ imageRendering: "pixelated" }}>
+      {/* Radar / sensor rings + rail track */}
+      <rect x="5" y="2" width="6" height="1" opacity="0.45" />
+      <rect x="3" y="4" width="2" height="1" opacity="0.65" />
+      <rect x="11" y="4" width="2" height="1" opacity="0.65" />
+      <rect x="6" y="5" width="4" height="3" />
+      <rect x="2" y="10" width="12" height="1" />
+      <rect x="1" y="13" width="14" height="1" />
+      <rect x="4" y="10" width="1" height="4" opacity="0.55" />
+      <rect x="11" y="10" width="1" height="4" opacity="0.55" />
+    </svg>
+  );
+}
+
 const LOGO_MAP = {
   "clear-cursor": ClearCursorPixelLogo,
+  "metal-pbr": MetalPbrPixelLogo,
+  "game-engine": GameEnginePixelLogo,
+  "peer-swarm": PeerSwarmPixelLogo,
+  "alberta-grid": AlbertaGridPixelLogo,
+  revproxy: RevproxyPixelLogo,
+  "transit-fusion": TransitFusionPixelLogo,
   "legacy-lift": LegacyLiftPixelLogo,
   "doc-intel": DocIntelPixelLogo,
   "rail-interlock": RailInterlockPixelLogo,

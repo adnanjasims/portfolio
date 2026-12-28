@@ -34,6 +34,60 @@ export const PROJECTS = [
     liveUrl: SMART_SUPPLY_URL.startsWith("http") ? SMART_SUPPLY_URL : "",
   },
   {
+    id: "metal-pbr",
+    label: "METALPBR",
+    title: "MetalPBR, 3D physically based renderer",
+    description:
+      "Zero-dependency C++20 and Apple Metal 3D renderer with a matching multi-threaded CPU software rasterizer, BVH frustum culling, hardware instancing, soft shadows, and ACES tone mapping.",
+    stack: "C++20, Apple Metal, Objective-C++, CMake",
+    githubUrl: "https://github.com/adnanjasims/metal-pbr",
+  },
+  {
+    id: "game-engine",
+    label: "C++ GAME ENGINE",
+    title: "C++ Game Engine, core engine subsystems",
+    description:
+      "C++20 engine core featuring a work-stealing task graph, arena frame allocators, 3D frustum culling, a 64-bit sorted render command buffer, ring buffers, and a Chrome-tracing profiler.",
+    stack: "C++20, CMake, GoogleTest, SIMD",
+    githubUrl: "https://github.com/adnanjasims/game-engine",
+  },
+  {
+    id: "peer-swarm",
+    label: "PEERSWARM",
+    title: "PeerSwarm, BitTorrent P2P engine",
+    description:
+      "Zero-dependency BitTorrent-compatible peer-to-peer file distribution engine written in Java 21. Implements raw TCP binary wire framing, UDP tracker discovery, rarest-first piece selection, tit-for-tat choking, CRC32 disk journaling, and SHA-256 verification.",
+    stack: "Java 21, TCP/UDP, SHA-256, CRC32",
+    githubUrl: "https://github.com/adnanjasims/peer-swarm",
+  },
+  {
+    id: "alberta-grid",
+    label: "ALBERTA GRID",
+    title: "Alberta Grid, power market lakehouse & forecasting",
+    description:
+      "Data lakehouse and 1-hour-ahead wholesale electricity price-spike forecasting engine for the Alberta power market. Combines hourly weather data with market load, price, and generator dispatch streams in DuckDB and Parquet.",
+    stack: "Python, DuckDB, Parquet, FastAPI, GitHub Actions",
+    githubUrl: "https://github.com/adnanjasims/alberta-grid",
+  },
+  {
+    id: "revproxy",
+    label: "REVPROXY",
+    title: "revproxy, C Linux reverse proxy",
+    description:
+      "Linux HTTP/1.1 and TCP reverse proxy and load balancer built with libc and pthreads only. Uses an epoll event loop, background backend health checks, and Host/path routing to upstream pools.",
+    stack: "C, Linux epoll, pthreads, TCP/HTTP",
+    githubUrl: "https://github.com/adnanjasims/revproxy",
+  },
+  {
+    id: "transit-fusion",
+    label: "TRANSIT FUSION",
+    title: "Transit-Fusion, sensor fusion & track perception",
+    description:
+      "Software-simulated C++ sensor fusion and perception stack. Streams packed IMU and encoder frames over virtual UART into an Extended Kalman Filter, runs OpenCV track and obstacle detection, and broadcasts telemetry over TCP/UDP.",
+    stack: "C++, OpenCV, Extended Kalman Filter, TCP/UDP",
+    githubUrl: "https://github.com/adnanjasims/transit-fusion",
+  },
+  {
     id: "legacy-lift",
     label: "LEGACY LIFT",
     sublabel: "CODE MIGRATION",
