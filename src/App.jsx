@@ -102,13 +102,6 @@ function App() {
     setFocusOsRequestId((n) => n + 1);
   }, []);
 
-  const handleSelectTopRun = useCallback((projectId) => {
-    setSelectedProjectId(projectId);
-    playSelect();
-    document.getElementById("projects")?.scrollIntoView({ behavior: "smooth" });
-    setActiveProject(projectId);
-  }, []);
-
   const handleReplayBoot = useCallback(() => {
     playSelect();
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -205,8 +198,6 @@ function App() {
         <ArcadeBackdrop />
 
         <ArcadeSidePanels
-          selectedProjectId={selectedProjectId}
-          onSelectTopRun={handleSelectTopRun}
           onJumpSection={handleJumpSection}
           onOpenTerminal={handleOpenTerminal}
         />

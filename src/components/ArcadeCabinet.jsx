@@ -107,15 +107,13 @@ export default function ArcadeCabinet({
     <div className="flex h-full w-full flex-col items-center justify-center bg-transparent px-3 py-4 sm:px-5">
       <div className="flex w-full max-w-[64rem] flex-col overflow-hidden rounded-xl border-[8px] border-[#1c1c22] bg-[#12121a] shadow-[0_40px_80px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.04)]">
         {/* Top marquee strip */}
-        <div className="flex items-center justify-between border-b-4 border-[#2a2a32] bg-[#18181f] px-4 py-2">
-          <span className="hidden text-[8px] text-amber-500/60 sm:inline" style={PIXEL_FONT}>
-            1P READY
-          </span>
-          <p className="mx-auto text-center font-black uppercase tracking-[0.35em] text-amber-500/95" style={{ ...PIXEL_FONT, fontSize: "12px" }}>
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center border-b-4 border-[#2a2a32] bg-[#18181f] px-4 py-2">
+          <span aria-hidden="true" />
+          <p className="justify-self-center text-center font-black uppercase tracking-[0.35em] text-amber-500/95" style={{ ...PIXEL_FONT, fontSize: "12px" }}>
             PROJECT PORTFOLIO
           </p>
           <span
-            className={`hidden text-[8px] tabular-nums transition-colors sm:inline ${coinFlash ? "text-amber-300" : "text-amber-500/70"
+            className={`hidden justify-self-end text-[8px] tabular-nums transition-colors sm:inline ${coinFlash ? "text-amber-300" : "text-amber-500/70"
               }`}
             style={PIXEL_FONT}
           >

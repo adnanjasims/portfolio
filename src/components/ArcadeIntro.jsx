@@ -46,9 +46,6 @@ function buildHumanTypingSchedule(text) {
 
 const INTRO_KEY_TIMES = buildHumanTypingSchedule(INTRO_TEXT);
 
-const DEANS_HONOR_ROLL_PDF_URL =
-  "https://www.ualberta.ca/en/science/media-library/studentservices/dhr-2024-2025-updated.pdf";
-
 function PixelParchmentIcon({ className = "h-6 w-6" }) {
   return (
     <svg
@@ -265,11 +262,12 @@ const SKILL_CATEGORIES = [
     Logo: PixelCodeLogo,
     items: [
       "Python",
+      "C",
+      "C++",
+      "Java",
       "TypeScript",
       "JavaScript (Next, React, Node)",
       "SQL",
-      "Java",
-      "C",
       "HTML/CSS",
     ],
   },
@@ -282,10 +280,10 @@ const SKILL_CATEGORIES = [
       "Pandas",
       "NumPy",
       "Scikit-Learn",
-      "BigQuery",
-      "GraphQL",
-      "NoSQL",
       "SQLite",
+      "NoSQL",
+      "GraphQL",
+      "BigQuery",
       "R",
     ],
   },
@@ -296,14 +294,14 @@ const SKILL_CATEGORIES = [
     items: [
       "PyTorch",
       "TensorFlow",
-      "RAG",
       "Reinforcement Learning",
+      "RAG",
       "MCP",
       "Gemini API",
       "Claude",
+      "Ollama",
       "Cursor",
       "Copilot",
-      "Ollama",
     ],
   },
   {
@@ -311,12 +309,12 @@ const SKILL_CATEGORIES = [
     title: "Cloud, DevOps, & Tools",
     Logo: PixelToolsLogo,
     items: [
-      "AWS",
-      "Docker",
-      "Kubernetes",
       "Git",
-      "CI/CD",
       "Linux",
+      "Docker",
+      "AWS",
+      "Kubernetes",
+      "CI/CD",
       "Gradle",
     ],
   },
@@ -578,16 +576,10 @@ export default function ArcadeIntro({ startTyping = false }) {
                 <span className="text-[#275D38]" aria-hidden="true">
                   |
                 </span>
-                <a
-                  href={DEANS_HONOR_ROLL_PDF_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="Open Faculty of Science Dean's Honor Roll list (PDF)"
-                  className="arcade-body inline-flex items-center gap-2 rounded border-2 border-[#FECB00]/60 bg-[#04120b]/90 px-3 py-1 text-[14.5px] font-semibold text-[#f3faf5] shadow-[0_4px_12px_rgba(0,0,0,0.45)] transition hover:-translate-y-0.5 hover:border-[#FECB00] hover:bg-[#0d3320] hover:text-[#FECB00] sm:text-[16px]"
-                >
+                <span className="arcade-body inline-flex items-center gap-2 text-[14.5px] font-semibold text-[#f3faf5] sm:text-[16px]">
                   <PixelParchmentIcon className="h-6 w-6 shrink-0" />
                   <span>Faculty of Science Dean&apos;s Honor Roll</span>
-                </a>
+                </span>
               </div>
             </div>
           </div>

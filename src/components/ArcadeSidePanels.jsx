@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { TOP_RUNS } from "../data/projects";
 
 const PIXEL_FONT = { fontFamily: '"Press Start 2P", cursive' };
 
@@ -45,11 +44,9 @@ const NAV_ITEMS = [
 ];
 
 /**
- * Left and right arcade walls: identity, CONTENTS nav, clickable TOP RUNS, and Tiny OS terminal shortcut.
+ * Left and right arcade walls: identity, CONTENTS nav, and Tiny OS terminal shortcut.
  */
 export default function ArcadeSidePanels({
-  selectedProjectId,
-  onSelectTopRun,
   onJumpSection,
   onOpenTerminal,
 }) {
@@ -146,34 +143,6 @@ export default function ArcadeSidePanels({
               })}
             </div>
           </nav>
-
-          <div className="w-full rounded border-2 border-white/20 bg-black/60 p-3">
-            <p className="mb-2 text-[9.5px] text-white/75 lg:text-[10.5px]" style={PIXEL_FONT}>
-              TOP RUNS
-            </p>
-            <div className="space-y-1">
-              {TOP_RUNS.map((run) => {
-                const isCurrent = selectedProjectId === run.id;
-                return (
-                  <button
-                    key={run.id}
-                    type="button"
-                    onClick={() => onSelectTopRun?.(run.id)}
-                    className={`flex w-full cursor-pointer items-center justify-between rounded px-1.5 py-1 text-left text-[8.5px] leading-relaxed transition focus:outline-none lg:text-[9px] ${isCurrent
-                      ? "bg-amber-400 text-black"
-                      : "text-white/60 hover:bg-white/10 hover:text-amber-300"
-                      }`}
-                    style={PIXEL_FONT}
-                  >
-                    <span>
-                      {run.rank}. {run.label}
-                    </span>
-                    {isCurrent && <span>&gt;</span>}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
         </div>
       </aside>
 

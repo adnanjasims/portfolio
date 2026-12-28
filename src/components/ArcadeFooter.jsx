@@ -84,12 +84,6 @@ export default function ArcadeFooter({ onReplayBoot }) {
       <p className="arcade-body text-[14.5px] tracking-wide text-white/65">
         Computer Science · University of Alberta
       </p>
-      <p
-        className="mt-3 text-[12px] text-white/55"
-        style={{ fontFamily: '"Press Start 2P", cursive' }}
-      >
-        React · Vite · Tailwind
-      </p>
 
       <div className="mt-6 flex flex-wrap justify-center gap-5">
         <span

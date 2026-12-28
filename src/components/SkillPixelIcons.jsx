@@ -88,6 +88,24 @@ export function SkillPixelIcon({ name, className = "h-4 w-4" }) {
         </svg>
       );
 
+    case "C++":
+      return (
+        <svg {...px({ className })}>
+          <rect x="3" y="1" width="6" height="10" fill="#1d4ed8" />
+          <rect x="1" y="3" width="10" height="6" fill="#2563eb" />
+          {/* C */}
+          <rect x="2" y="4" width="3" height="1" fill="#fef3c7" />
+          <rect x="2" y="5" width="1" height="2" fill="#fef3c7" />
+          <rect x="2" y="7" width="3" height="1" fill="#fef3c7" />
+          {/* First + */}
+          <rect x="6" y="4" width="1" height="3" fill="#fde047" />
+          <rect x="5" y="5" width="3" height="1" fill="#fde047" />
+          {/* Second + */}
+          <rect x="9" y="4" width="1" height="3" fill="#fde047" />
+          <rect x="8" y="5" width="3" height="1" fill="#fde047" />
+        </svg>
+      );
+
     case "HTML/CSS":
       return (
         <svg {...px({ className })}>
